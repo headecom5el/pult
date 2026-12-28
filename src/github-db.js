@@ -82,7 +82,7 @@
       try {
         if (i) { await sleep(300 * i); await read(true); }
         const next = apply(store, ops);
-        const message = [...new Set(ops.map((p) => `${p.col === 'topics' ? 'П-' + next.topics[p.id].num : p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
+        const message = [...new Set(ops.map((p) => `${p.col === 'topics' ? 'P-' + next.topics[p.id].num : p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
         const j = await (await call('PUT', { message, content: encode(dump(next)), sha })).json();
         old.add(sha); store = next; sha = j.content.sha; old.delete(sha); etag = null; savedAt = Date.now();
         break;
