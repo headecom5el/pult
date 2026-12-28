@@ -80,7 +80,7 @@ main{background:var(--bg);border:1px solid var(--line);border-width:1px 0 0 1px;
 .st:hover i{background:#1c8a50;border-color:#1c8a50}
 .nm{display:flex;align-items:center;gap:6px;padding-left:4px}
 .nm .name{flex:0 1 auto;padding:4px 0;max-width:100%}
-.nm .name b{font-weight:500}.nm .l2{font-size:13px;color:var(--soft);display:flex;gap:7px;align-items:center;margin-top:1px}
+.nm .name b{font-weight:600}.nm .l2{font-size:13px;color:var(--soft);display:flex;gap:7px;align-items:center;margin-top:1px}
 .nm input{min-height:32px;height:32px}
 .meta{display:inline-flex;gap:8px;color:var(--soft);font-size:13px;flex:none}.meta span{display:inline-flex;gap:3px;align-items:center}.meta svg{width:14px;height:14px}
 .acts{margin-left:auto;display:none;gap:2px;background:var(--hover);border-radius:8px;flex:none}.row:hover .acts,.acts:focus-within{display:flex}.acts .ib{width:28px;height:28px}.acts .ib:hover{background:var(--line)}
@@ -117,11 +117,13 @@ main{background:var(--bg);border:1px solid var(--line);border-width:1px 0 0 1px;
 .card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 11px 6px;margin-bottom:8px;display:grid;gap:7px;cursor:pointer;transition:box-shadow .12s}
 .card:hover{box-shadow:var(--shadow);border-color:light-dark(#cfcadf,#4a4a58)}
 .card.drag{opacity:.4}
-.card b{font-weight:600}.card p{font-size:13px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.card .f{display:flex;align-items:center;gap:2px;margin:0 -6px}.card .pick{width:auto;flex:none}.hd2{display:flex;align-items:center;gap:8px}.hd2 .tag{flex:0 1 auto;min-width:0}.hd2 .meta{margin-left:auto;flex:none}.tk{display:flex;flex-wrap:wrap;gap:5px}
+.card>b{font-weight:600;font-size:15px;line-height:1.35}.card p{font-size:13px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .f{display:flex;align-items:center;gap:2px;margin:0 -6px}.card .pick{width:auto;flex:none}.hd2{display:flex;align-items:center;gap:8px}.hd2 .tag{flex:0 1 auto;min-width:0}.hd2{font-size:13px;color:var(--soft)}.hd2>.meta{margin-left:auto;flex:none}
+/* empty date and flag stay out of the way until the card or row is in use */
+@media(hover:hover){.card .none,.row .none{opacity:0}.card:hover .none,.row:hover .none,.card:focus-within .none,.row:focus-within .none{opacity:1}}
 /* Jira key on rows and cards */
-.num{color:var(--soft);font-size:13px;font-weight:400;white-space:nowrap;margin-right:7px}.hd2 .num,.btn.num{margin-right:0}
-.jk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;padding:2px 7px;border-radius:6px;text-decoration:none;white-space:nowrap;color:light-dark(#1a5fc0,#8ab8ff);background:light-dark(#e8f0fd,#1d2c45)}.jk.feat{color:light-dark(#0b665d,#7fd6c8);background:light-dark(#e2f4f0,#15332f)}.jk:hover{text-decoration:underline}.jk svg{width:13px;height:13px}
+.num{color:var(--soft);font-size:13px;font-weight:400;white-space:nowrap;margin-right:7px}.hd2 .num,.l2 .num,.btn.num{margin-right:0}.hd2 .num,.l2 .num{flex:none}.hd2 .tag,.l2 .tag{color:var(--soft)}
+.jk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;padding:2px 3px;border-radius:6px;text-decoration:none;white-space:nowrap;color:var(--soft)}.jk svg{color:light-dark(#1a5fc0,#8ab8ff)}.jk.feat svg{color:light-dark(#0b665d,#7fd6c8)}.jk:hover{text-decoration:underline}.jk svg{width:13px;height:13px}
 /* calendar */
 .cbar{display:flex;align-items:center;gap:6px;padding:12px 0}.cbar h2{font-size:17px;margin-right:8px;min-width:150px}
 .seg{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px;margin-left:auto}.seg button{padding:4px 11px;border-radius:6px;color:var(--soft);font-weight:500}.seg button[aria-pressed=true]{background:var(--tint);color:var(--tink)}
