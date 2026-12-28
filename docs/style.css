@@ -120,6 +120,7 @@ main{background:var(--bg);border:1px solid var(--line);border-width:1px 0 0 1px;
 .card b{font-weight:600}.card p{font-size:13px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card .f{display:flex;align-items:center;gap:2px;margin:0 -6px}.card .pick{width:auto;flex:none}.hd2{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;justify-content:space-between}.hd2:empty{display:none}.hd2 .tag{overflow:hidden}
 /* Jira key on rows and cards */
+.num{color:var(--soft);font-size:13px;font-weight:400;white-space:nowrap;margin-right:7px}.hd2 .num,.btn.num{margin-right:0}
 .jk{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:13px;padding:2px 7px;border-radius:6px;text-decoration:none;white-space:nowrap;color:light-dark(#1a5fc0,#8ab8ff);background:light-dark(#e8f0fd,#1d2c45)}.jk.feat{color:light-dark(#0b665d,#7fd6c8);background:light-dark(#e2f4f0,#15332f)}.jk:hover{text-decoration:underline}.jk svg{width:13px;height:13px}.hd2 .jk{margin-left:-2px}
 /* calendar */
 .cbar{display:flex;align-items:center;gap:6px;padding:12px 0}.cbar h2{font-size:17px;margin-right:8px;min-width:150px}
@@ -141,7 +142,7 @@ main{background:var(--bg);border:1px solid var(--line);border-width:1px 0 0 1px;
 .win{background:var(--bg);border-radius:14px;box-shadow:0 24px 80px #0006;width:min(1120px,100%);max-height:100%;overflow:hidden}
 #tbox{height:min(860px,100%);display:grid;grid-template:48px minmax(0,1fr)/minmax(0,1fr) 340px}
 #tbox>header{grid-column:1/-1;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:0 10px 0 22px}
-#tbox>header .ib:first-of-type{margin-left:auto}
+#tbox>header .tag{margin-right:auto}
 #tmain{overflow-y:auto;padding:18px 26px 40px}
 .ttl{font-size:23px;font-weight:700;line-height:1.25;letter-spacing:-.01em;border-color:transparent;padding:4px 8px;margin:0 -8px 12px;width:calc(100% + 16px)}
 .fld{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 28px}
