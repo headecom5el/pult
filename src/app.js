@@ -69,8 +69,8 @@ const stageOf=s=>!s?'Статус появится после сверки':/н�
 const tmain=(k,t)=>{const l=tlinks(k,t);return l.find(x=>stageOf(x.s)!=='Готово')||l[0]};
 const stage=(k,t)=>{const l=tmain(k,t);return l?stageOf(l.s):TR[k].no};
 const tag=(k,t,small)=>{const l=tmain(k,t),a=tlinks(k,t),K=tkey(k,l);return l?`<a class="jk ${k}" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(TR[k].n+': '+a.map(x=>tkey(k,x)+(x.s?', '+x.s:'')).join('; '))}" aria-label="Открыть в ${TR[k].n}: ${esc(K)}">${ic(k)}${small?'':`<span>${esc(K)}${a.length>1?' +'+(a.length-1):''}</span>`}</a>`:''};
-// one full key per row, the second tracker shrinks to its icon; cards have room for both
-const tags=(t,v,full)=>{const f=v.k==='feat'||ui[gkey(v)]==='feat'?['feat','jira']:['jira','feat'],h=f.filter(k=>tlinks(k,t).length);return h.map((k,i)=>tag(k,t,!full&&i>0)).join('')};
+// the key is spelled out where trackers are the point: in their own views and groupings; elsewhere the icon is enough
+const tags=(t,v)=>{const f=v.k==='feat'||ui[gkey(v)]==='feat'?['feat','jira']:['jira','feat'],h=f.filter(k=>tlinks(k,t).length);return h.map((k,i)=>tag(k,t,i>0||v.k!==k&&ui[gkey(v)]!==k)).join('')};
 // short number of our own; github-db.js gives it on the first save
 const num=t=>t.num?'P-'+t.num:'';
 const numTag=t=>t.num?`<span class="num">${num(t)}</span>`:'';
@@ -142,7 +142,7 @@ const says=t=>(t.log||[]).filter(l=>l.say).length;
 const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).filter(x=>!tracker(x)).length,c=says(t);return m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:''};
 const rowHtml=(t,v)=>{const g=v.k==='today'?t.next||t.gist:t.gist||t.next;return`<button class="chk" data-act="sel" role="checkbox" aria-checked="${sel.has(t.id)}" aria-label="Выбрать: ${esc(t.title)}"><i></i></button>
  <button class="st" data-act="done" title="Готово" aria-label="Закрыть: ${esc(t.title)}"><i style="--c:${nc(t.need)}"></i></button>
- <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell">${numTag(t)}<b>${esc(t.title)}</b></span>${ui.desc||v.k==='today'?`<span class="l2">${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${tags(t,v)}${metaHtml(t)}
+ <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell"><b>${esc(t.title)}</b>${ui.desc||v.k==='today'?'':numTag(t)}</span>${ui.desc||v.k==='today'?`<span class="l2">${numTag(t)}${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${tags(t,v)}${metaHtml(t)}
  <span class="acts"><button class="ib" data-act="rename" title="Переименовать" aria-label="Переименовать">${ic('pen')}</button><button class="ib" data-act="tomorrow" title="Контроль на следующий рабочий день" aria-label="Перенести контроль на следующий рабочий день">${ic('next')}</button><button class="ib" data-act="more" title="Ещё" aria-label="Ещё действия">${ic('dots')}</button></span>`}</div>
  ${v.showNeed?P.need(t):''}${P.who(t)}${P.ctl(t)}${P.due(t)}${P.pr(t)}
  ${v.tidy&&t.tidy?`<div class="why"><span class="soft">${esc(t.tidy)}</span><button class="btn" data-act="done">Закрыть</button><button class="btn" data-act="keep">Оставить</button></div>`:''}`};
@@ -257,7 +257,7 @@ let boards=[];
 function drawBoard(B,G){
   boards=G;const b=B.firstElementChild,x=B.scrollLeft,y=B.scrollTop,v=view();
   B.innerHTML=`<div class="board">${G.map(([n,l,o],i)=>`<section class="col" data-col="${i}" style="--c:${o.c}"><header><span class="pill">${ic(o.i)}${esc(n)}</span><span class="soft">${l.length}</span>${o.set?`<button class="ib" data-act="make" data-set="${esc(JSON.stringify(o.set))}" aria-label="Добавить: ${esc(n)}">${ic('plus')}</button>`:''}</header>${
-    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="hd2">${numTag(t)}${v.project||ui[gkey(v)]==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${esc(t.project)}</span></span>`}${metaHtml(t)}</div><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}${(x=>x&&`<div class="tk">${x}</div>`)(tags(t,v,true))}<div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
+    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}<div class="hd2">${numTag(t)}${v.project||ui[gkey(v)]==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${esc(t.project)}</span></span>`}<span class="meta">${tags(t,v)}${metaHtml(t)}</span></div><div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
   if(b)B.scrollTo(x,y);
 }
 function drawCal(B,l){
