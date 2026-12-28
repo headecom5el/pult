@@ -20,7 +20,7 @@ wr('index.html', f'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{csp}">
-<title>Пульт</title>
+<title>Pult eCom</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -29,7 +29,7 @@ wr('index.html', f'''<!DOCTYPE html>
 <link rel="stylesheet" href="style.css?v={ver('style.css')}">
 </head>
 <body>
-{body}<div id="login" hidden><form id="lform"><div class="mark">{mark}</div><h2>Пульт</h2><p class="soft">Вставь токен GitHub с доступом к базе. Он останется только в этом браузере.</p><label>Токен<input id="ltok" type="password" autocomplete="current-password" spellcheck="false" required></label><p id="lerr" role="alert"></p><button class="btn main" id="lgo">Войти</button></form></div>
+{body}<div id="login" hidden><form id="lform"><div class="mark">{mark}</div><h2>Pult eCom</h2><p class="soft">Вставь токен GitHub с доступом к базе. Он останется только в этом браузере.</p><label>Токен<input id="ltok" type="password" autocomplete="current-password" spellcheck="false" required></label><p id="lerr" role="alert"></p><button class="btn main" id="lgo">Войти</button></form></div>
 <script src="app.js?v={ver('app.js')}"></script>
 </body>
 </html>

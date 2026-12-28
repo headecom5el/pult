@@ -69,10 +69,10 @@ const stageOf=s=>!s?'Статус появится после сверки':/н�
 const tmain=(k,t)=>{const l=tlinks(k,t);return l.find(x=>stageOf(x.s)!=='Готово')||l[0]};
 const stage=(k,t)=>{const l=tmain(k,t);return l?stageOf(l.s):TR[k].no};
 const tag=(k,t,small)=>{const l=tmain(k,t),a=tlinks(k,t),K=tkey(k,l);return l?`<a class="jk ${k}" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(TR[k].n+': '+a.map(x=>tkey(k,x)+(x.s?', '+x.s:'')).join('; '))}" aria-label="Открыть в ${TR[k].n}: ${esc(K)}">${ic(k)}${small?'':`<span>${esc(K)}${a.length>1?' +'+(a.length-1):''}</span>`}</a>`:''};
-// one full key per row; the second tracker shrinks to its icon
-const tags=(t,v)=>{const f=v.k==='feat'||ui[gkey(v)]==='feat'?['feat','jira']:['jira','feat'],h=f.filter(k=>tlinks(k,t).length);return h.map((k,i)=>tag(k,t,i>0)).join('')};
+// one full key per row, the second tracker shrinks to its icon; cards have room for both
+const tags=(t,v,full)=>{const f=v.k==='feat'||ui[gkey(v)]==='feat'?['feat','jira']:['jira','feat'],h=f.filter(k=>tlinks(k,t).length);return h.map((k,i)=>tag(k,t,!full&&i>0)).join('')};
 // short number of our own; github-db.js gives it on the first save
-const num=t=>t.num?'П-'+t.num:'';
+const num=t=>t.num?'P-'+t.num:'';
 const numTag=t=>t.num?`<span class="num">${num(t)}</span>`:'';
 const pickToday=()=>live().filter(t=>t.ctl?t.ctl<=today():okDate(t.due)&&days(t.due)<=3).sort((a,b)=>prRank(a)-prRank(b)||mine(b)-mine(a)||!!a.tidy-!!b.tidy||(a.due||'9').localeCompare(b.due||'9')||smart(a,b));
 
@@ -139,10 +139,10 @@ const P={
  pr:t=>btn('pr',t,PR[t.pr]?flag(PR[t.pr])+`<span>${t.pr}</span>`:none('flag','Приоритет'),'Приоритет: '+(t.pr||'нет')),
  project:t=>btn('project',t,t.project?`<i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}`:none('folder','Проект'),'Проект: '+(t.project||'не выбран'))};
 const says=t=>(t.log||[]).filter(l=>l.say).length;
-const metaHtml=(t,v)=>{const m=(t.mails||[]).length,l=(t.links||[]).filter(x=>!tracker(x)).length,c=says(t);return tags(t,v)+(m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:'')};
+const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).filter(x=>!tracker(x)).length,c=says(t);return m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:''};
 const rowHtml=(t,v)=>{const g=v.k==='today'?t.next||t.gist:t.gist||t.next;return`<button class="chk" data-act="sel" role="checkbox" aria-checked="${sel.has(t.id)}" aria-label="Выбрать: ${esc(t.title)}"><i></i></button>
  <button class="st" data-act="done" title="Готово" aria-label="Закрыть: ${esc(t.title)}"><i style="--c:${nc(t.need)}"></i></button>
- <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell">${numTag(t)}<b>${esc(t.title)}</b></span>${ui.desc||v.k==='today'?`<span class="l2">${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${metaHtml(t,v)}
+ <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell">${numTag(t)}<b>${esc(t.title)}</b></span>${ui.desc||v.k==='today'?`<span class="l2">${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${tags(t,v)}${metaHtml(t)}
  <span class="acts"><button class="ib" data-act="rename" title="Переименовать" aria-label="Переименовать">${ic('pen')}</button><button class="ib" data-act="tomorrow" title="Контроль на следующий рабочий день" aria-label="Перенести контроль на следующий рабочий день">${ic('next')}</button><button class="ib" data-act="more" title="Ещё" aria-label="Ещё действия">${ic('dots')}</button></span>`}</div>
  ${v.showNeed?P.need(t):''}${P.who(t)}${P.ctl(t)}${P.due(t)}${P.pr(t)}
  ${v.tidy&&t.tidy?`<div class="why"><span class="soft">${esc(t.tidy)}</span><button class="btn" data-act="done">Закрыть</button><button class="btn" data-act="keep">Оставить</button></div>`:''}`};
@@ -182,8 +182,8 @@ function drawTools(v){
   if(h!==toolSrc||!$('q')){toolSrc=h;const q=$('q'),f=q&&document.activeElement===q,p=f&&q.selectionStart;$('tools').innerHTML=h+`<label class="q">${ic('search')}<input id="q" type="search" placeholder="Поиск в списке" aria-label="Поиск в списке"></label>`;$('q').value=ui.q;if(f){$('q').focus();$('q').setSelectionRange(p,p)}}
 }
 const hay=t=>[num(t)+' ',t.title,t.gist,t.next,t.now,t.note,t.src,t.asg,t.project,t.need,...who(t).map(pname),...(t.links||[]).map(l=>l.t),...Object.keys(TR).map(k=>tlinks(k,t).length?k+' '+stage(k,t):''),...(t.mails||[]).map(m=>m.s+' '+m.w)].join(' ').toLowerCase();
-// П-36 also typed as p-36, or as g-36 with the wrong keyboard layout
-const words=s=>s.trim().toLowerCase().split(/\s+/).filter(Boolean).map(w=>w.replace(/^[пpg]-?0*(\d+)$/,'п-$1 '));
+// P-36 also typed with a Russian letter or in the wrong keyboard layout: п-36, р-36, з-36
+const words=s=>s.trim().toLowerCase().split(/\s+/).filter(Boolean).map(w=>w.replace(/^[pпрзg]-?0*(\d+)$/,'p-$1 '));
 const filtered=v=>{const q=words(ui.q);return live().filter(t=>v.f(t)&&(!ui.fNeed||t.need===ui.fNeed)&&(!ui.fWho||who(t).includes(ui.fWho))&&(!ui.fPr||(t.pr||'-')===ui.fPr)&&Object.entries(TR).every(([k,x])=>!ui[x.f]||(tlinks(k,t).length?x.yes:x.no)===ui[x.f])&&(!q.length||(h=>q.every(w=>h.includes(w)))(hay(t))))};
 const bucket=t=>!okDate(t.ctl)?'Без даты':t.ctl<=today()?'Сегодня и раньше':days(t.ctl)<=7?'Ближайшие 7 дней':days(t.ctl)<=14?'Следующая неделя':'Позже';
 function groups(list,v){
@@ -257,7 +257,7 @@ let boards=[];
 function drawBoard(B,G){
   boards=G;const b=B.firstElementChild,x=B.scrollLeft,y=B.scrollTop,v=view();
   B.innerHTML=`<div class="board">${G.map(([n,l,o],i)=>`<section class="col" data-col="${i}" style="--c:${o.c}"><header><span class="pill">${ic(o.i)}${esc(n)}</span><span class="soft">${l.length}</span>${o.set?`<button class="ib" data-act="make" data-set="${esc(JSON.stringify(o.set))}" aria-label="Добавить: ${esc(n)}">${ic('plus')}</button>`:''}</header>${
-    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="hd2">${numTag(t)}${v.project||ui[gkey(v)]==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}${metaHtml(t,v)}</div><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}<div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
+    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="hd2">${numTag(t)}${v.project||ui[gkey(v)]==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${esc(t.project)}</span></span>`}${metaHtml(t)}</div><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}${(x=>x&&`<div class="tk">${x}</div>`)(tags(t,v,true))}<div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
   if(b)B.scrollTo(x,y);
 }
 function drawCal(B,l){
@@ -336,7 +336,7 @@ const closeMake=()=>{draft=null;$('mbox').innerHTML='';cover('make',false)};
 /* quick search and commands */
 let pi2=0;
 function drawPal(){
-  const q=words($('pq2').value),hit=s=>q.every(w=>s.toLowerCase().includes(w)),isNum=t=>q.length===1&&q[0].replace(/^п-/,'').trim()===String(t.num);
+  const q=words($('pq2').value),hit=s=>q.every(w=>s.toLowerCase().includes(w)),isNum=t=>q.length===1&&q[0].replace(/^p-/,'').trim()===String(t.num);
   const cmd=[['Новая задача','plus','make','N'],...[['today','Сегодня','home'],...Object.entries(V).map(([k,x])=>[k,x[0],x[1]]),['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i])=>['Открыть: '+n,i,'nav','',k])].filter(c=>hit(c[0]));
   const L=(q.length?all().filter(t=>(h=>q.every(w=>h.includes(w)))(hay(t))).sort((a,b)=>isNum(b)-isNum(a)||(b.open!==false)-(a.open!==false)||hit(b.title)-hit(a.title)||smart(a,b)):pickToday()).slice(0,q.length?12:5);
   const S=[[q.length?'Задачи':'На сегодня',L.map(t=>`<button class="it" data-act="open" data-id="${esc(t.id)}"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${numTag(t)}${esc(t.title)}</span><em>${t.open===false?'Закрыта':esc(t.need)}</em></button>`)],
@@ -442,9 +442,9 @@ let held=false,down=false;
 // do not swap elements between press and release, or the click is lost
 addEventListener('pointerdown',()=>down=true,true);
 for(const e of['pointerup','pointercancel','dragend'])addEventListener(e,()=>setTimeout(()=>{down=false;if(held)render();if($('tbox').stale)drawTask()},0),true);
-// address #36 opens the card П-36
+// address #36 opens the card P-36
 function byHash(){const n=/^#(\d+)$/.exec(location.hash)?.[1];if(!n||!loaded)return false;
-  setHash('list');const t=all().find(t=>t.num===+n);render(true);t?openTask(t.id):toast('Задачи П-'+n+' нет',1);return true}
+  setHash('list');const t=all().find(t=>t.num===+n);render(true);t?openTask(t.id):toast('Задачи P-'+n+' нет',1);return true}
 const setHash=h=>window.history.replaceState(null,'','#'+h);
 addEventListener('hashchange',()=>{if(byHash())return;sel.clear();$('body').scrollTop=0;render(true)});
 document.addEventListener('click',e=>{
