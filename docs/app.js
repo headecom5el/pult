@@ -139,6 +139,7 @@
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',tasks:'<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6.5h8M12 13.5h8M12 20h8" transform="translate(0 -1)"/>',people:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .8 3.2 2.700 3.500 5.500"/>',done:'<rect x="3" y="4" width="18" height="5" rx="1.500"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+jira:'<path d="M12 3l9 9-9 9-9-9z"/><path d="M12 9l3 3-3 3-3-3z"/>',
 list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',board:'<rect x="4" y="4" width="6" height="16" rx="1.500"/><rect x="14" y="4" width="6" height="10" rx="1.500"/>',cal:'<rect x="3.500" y="5" width="17" height="15" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.500-6 7.500-6s6.700 2 7.500 6"/>',fire:'<path d="M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.500 1.500 1.500 2 2 2C10 8 11 5.500 12 3z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',bolt:'<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z"/>',broom:'<path d="M4 6h16M7 12h10M10 18h4"/>',
 reply:'<path d="M20 12a8 8 0 0 1-11.500 7.200L4 20.500l1.300-4.300A8 8 0 1 1 20 12z"/>',decide:'<path d="M12 21v-8M12 13L5 6M12 13l7-7M5 11V6h5M14 6h5v5"/>',do:'<path d="M5 13l4 4L19 7"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',car:'<path d="M7 10l5 5 5-5"/>',pen:'<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>',next:'<path d="M5 12h13M13 7l5 5-5 5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M4 7.500l8 6 8-6"/>',link:'<path d="M10 14a4 4 0 0 0 6 .400l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.400l-3 3a4 4 0 0 0 5.700 5.700L12 17"/>',note:'<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 9h7M8.500 13h3"/>',flag:'<path d="M5 21V4M5 4.500h13l-3 4.500 3 4.500H5"/>',group:'<rect x="4" y="4" width="16" height="6" rx="1.500"/><rect x="4" y="14" width="16" height="6" rx="1.500"/>',sort:'<path d="M8 5v14M8 19l-3.500-3.500M8 19l3.500-3.500M16 19V5M16 5l-3.500 3.500M16 5l3.500 3.500"/>',filter:'<path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/>',text:'<path d="M5 6h14M5 11h14M5 16h8"/>',folder:'<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',up:'<path d="M7 14l5-5 5 5"/>',down:'<path d="M7 10l5 5 5-5"/>',left:'<path d="M14 7l-5 5 5 5"/>',right:'<path d="M10 7l5 5-5 5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',back:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" transform="translate(0 -2)"/>'};
@@ -173,7 +174,7 @@ const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}}
 let db=null,topics=new Map(),people=new Map(),meta={},loaded=false,openId=null,history=[],toastT,pick=null,draft=null,renameId=null;
 let sel=new Set(),lastSel=null,order1=[],calM=new Date(),returnTo=null;
 const old=get('svod2.ui')||{};
-let ui=Object.assign({mode:old.mode==='board'?'board':'list',group:old.group||'need',sort:'smart',desc:true,slim:false,calF:'ctl',fWho:'',fPr:'',fNeed:'',q:'',shut:{}},get('svod3.ui')||{});
+let ui=Object.assign({mode:old.mode==='board'?'board':'list',group:old.group||'need',sort:'smart',desc:true,slim:false,calF:'ctl',fWho:'',fPr:'',fNeed:'',fJira:'',groupJ:'jira',q:'',shut:{}},get('svod3.ui')||{});
 const keep=()=>{try{localStorage.setItem('svod3.ui',JSON.stringify({...ui,q:''}))}catch{}};
 
 /* reading */
@@ -192,7 +193,16 @@ const pcolor=p=>HUE[Math.max(0,projects().indexOf(p))%HUE.length];
 const prRank=t=>({'Срочный':0,'Высокий':1,'Обычный':2,'Низкий':4})[t.pr]??3;
 const smart=(a,b)=>prRank(a)-prRank(b)||(a.ctl||'9').localeCompare(b.ctl||'9')||(a.due||'9').localeCompare(b.due||'9')||String(a.title).localeCompare(String(b.title));
 const SORT={smart:['Приоритет, затем контроль',smart],ctl:['Контроль',(a,b)=>(a.ctl||'9').localeCompare(b.ctl||'9')||smart(a,b)],due:['Срок',(a,b)=>(a.due||'9').localeCompare(b.due||'9')||smart(a,b)],title:['Название',(a,b)=>String(a.title).localeCompare(String(b.title))],last:['Давно без движения',(a,b)=>(a.last||'0').localeCompare(b.last||'0')]};
-const GROUP={need:'Действие',project:'Проект',pr:'Приоритет',who:'Человек',ctl:'Дата контроля'};
+const GROUP={need:'Действие',project:'Проект',pr:'Приоритет',who:'Человек',ctl:'Дата контроля',jira:'Jira'};
+/* Jira: a link to an issue marks the task; l.s is the issue status, filled at sync */
+const jkey=l=>/^https:\/\/[^/]+\/browse\/([A-Z]\w*-\d+)/.exec(l?.u||'')?.[1];
+const jlinks=t=>(Array.isArray(t.links)?t.links:[]).filter(jkey);
+const STAGE={'Не разобрана':['#8a5a00','note'],'В очереди':['#626075','clock'],'В работе':['#2563d9','bolt'],'Стоит':['#c02a3c','x'],'Готово в Jira':['#1c7a48','do'],'Статус появится после сверки':['#626075','eye'],'Нет в Jira':['#626075','folder']};
+const stageOf=s=>!s?'Статус появится после сверки':/hold|block/i.test(s)?'Стоит':/готов|done|cancel|closed|resolved|закры|отмен/i.test(s)?'Готово в Jira':/inbox|backlog/i.test(s)?'Не разобрана':/develop|review|test|verify|implement|in work|progress|в работе/i.test(s)?'В работе':'В очереди';
+// the first unfinished issue speaks for the task
+const jmain=t=>{const l=jlinks(t);return l.find(x=>stageOf(x.s)!=='Готово в Jira')||l[0]};
+const stage=t=>{const l=jmain(t);return l?stageOf(l.s):'Нет в Jira'};
+const jtag=t=>{const l=jmain(t),n=jlinks(t).length;return l?`<a class="jk" href="${esc(l.u)}" target="_blank" rel="noopener" title="${esc(jlinks(t).map(x=>jkey(x)+(x.s?': '+x.s:'')).join(', '))}" aria-label="Открыть в Jira: ${esc(jkey(l))}">${ic('jira')}<span>${esc(jkey(l))}${n>1?' +'+(n-1):''}</span></a>`:''};
 const pickToday=()=>live().filter(t=>t.ctl?t.ctl<=today():okDate(t.due)&&days(t.due)<=3).sort((a,b)=>prRank(a)-prRank(b)||mine(b)-mine(a)||!!a.tidy-!!b.tidy||(a.due||'9').localeCompare(b.due||'9')||smart(a,b));
 
 /* saving: one write at a time per document */
@@ -258,7 +268,7 @@ const P={
  pr:t=>btn('pr',t,PR[t.pr]?flag(PR[t.pr])+`<span>${t.pr}</span>`:none('flag','Приоритет'),'Приоритет: '+(t.pr||'нет')),
  project:t=>btn('project',t,t.project?`<i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}`:none('folder','Проект'),'Проект: '+(t.project||'не выбран'))};
 const says=t=>(t.log||[]).filter(l=>l.say).length;
-const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).length,c=says(t);return m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:''};
+const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).length-jlinks(t).length,c=says(t);return jtag(t)+(m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:'')};
 const rowHtml=(t,v)=>{const g=v.k==='today'?t.next||t.gist:t.gist||t.next;return`<button class="chk" data-act="sel" role="checkbox" aria-checked="${sel.has(t.id)}" aria-label="Выбрать: ${esc(t.title)}"><i></i></button>
  <button class="st" data-act="done" title="Готово" aria-label="Закрыть: ${esc(t.title)}"><i style="--c:${nc(t.need)}"></i></button>
  <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell"><b>${esc(t.title)}</b></span>${ui.desc||v.k==='today'?`<span class="l2">${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${metaHtml(t)}
@@ -267,7 +277,9 @@ const rowHtml=(t,v)=>{const g=v.k==='today'?t.next||t.gist:t.gist||t.next;return
  ${v.tidy&&t.tidy?`<div class="why"><span class="soft">${esc(t.tidy)}</span><button class="btn" data-act="done">Закрыть</button><button class="btn" data-act="keep">Оставить</button></div>`:''}`};
 
 /* views */
-const V={list:['Все задачи','tasks',()=>true],mine:['За мной','user',mine],waiting:[WAIT,'clock',t=>!mine(t)],late:['Срок прошёл','fire',late],changed:['Изменилось при сверке','bolt',t=>t.chg&&t.chgAt===meta.syncedAt],tidy:['Разобрать','broom',t=>t.tidy]};
+const V={list:['Все задачи','tasks',()=>true],mine:['За мной','user',mine],waiting:[WAIT,'clock',t=>!mine(t)],late:['Срок прошёл','fire',late],changed:['Изменилось при сверке','bolt',t=>t.chg&&t.chgAt===meta.syncedAt],tidy:['Разобрать','broom',t=>t.tidy],jira:['В Jira','jira',t=>jlinks(t).length>0]};
+// the Jira view keeps its own grouping
+const gkey=v=>v.k==='jira'?'groupJ':'group';
 function view(){
   const h=location.hash.slice(1);
   if(V[h])return{k:h,name:V[h][0],icon:V[h][1],f:V[h][2],task:true,tidy:h==='tidy'};
@@ -292,24 +304,25 @@ function drawTools(v){
   $('tabs').hidden=!v.task;$('tools').hidden=!v.task;
   if(!v.task)return;
   $('tabs').innerHTML=[['list','Список','list'],['board','Доска','board'],['cal','Календарь','cal']].map(([k,n,i])=>`<button data-act="mode" data-v="${k}" aria-pressed="${ui.mode===k}">${ic(i)}${n}</button>`).join('');
-  const nf=[ui.fNeed,ui.fWho,ui.fPr].filter(Boolean).length;
-  const h=(ui.mode==='cal'?'':`<button class="btn" data-act="menu" data-v="group">${ic('group')}Группа: ${GROUP[ui.group]}</button><button class="btn" data-act="menu" data-v="sort">${ic('sort')}${SORT[ui.sort][0]}</button>`)
-   +`<button class="btn ${nf?'on':''}" data-act="menu" data-v="filter">${ic('filter')}Фильтр${nf?': '+[ui.fNeed,ui.fWho&&surname(ui.fWho),ui.fPr&&(ui.fPr==='-'?'Без приоритета':ui.fPr)].filter(Boolean).map(esc).join(', '):''}</button>${nf?`<button class="ib" data-act="nofilter" aria-label="Сбросить фильтр" title="Сбросить фильтр">${ic('x')}</button>`:''}`
+  const nf=[ui.fNeed,ui.fWho,ui.fPr,ui.fJira].filter(Boolean).length;
+  const h=(ui.mode==='cal'?'':`<button class="btn" data-act="menu" data-v="group">${ic('group')}Группа: ${GROUP[ui[gkey(v)]]}</button><button class="btn" data-act="menu" data-v="sort">${ic('sort')}${SORT[ui.sort][0]}</button>`)
+   +`<button class="btn ${nf?'on':''}" data-act="menu" data-v="filter">${ic('filter')}Фильтр${nf?': '+[ui.fNeed,ui.fWho&&surname(ui.fWho),ui.fPr&&(ui.fPr==='-'?'Без приоритета':ui.fPr),ui.fJira].filter(Boolean).map(esc).join(', '):''}</button>${nf?`<button class="ib" data-act="nofilter" aria-label="Сбросить фильтр" title="Сбросить фильтр">${ic('x')}</button>`:''}`
    +(ui.mode==='list'?`<button class="btn ${ui.desc?'on':''}" data-act="desc" aria-pressed="${!!ui.desc}">${ic('text')}Суть</button>`:'');
   if(h!==toolSrc||!$('q')){toolSrc=h;const q=$('q'),f=q&&document.activeElement===q,p=f&&q.selectionStart;$('tools').innerHTML=h+`<label class="q">${ic('search')}<input id="q" type="search" placeholder="Поиск в списке" aria-label="Поиск в списке"></label>`;$('q').value=ui.q;if(f){$('q').focus();$('q').setSelectionRange(p,p)}}
 }
-const hay=t=>[t.title,t.gist,t.next,t.now,t.note,t.src,t.asg,t.project,t.need,...who(t).map(pname),...(t.links||[]).map(l=>l.t),...(t.mails||[]).map(m=>m.s+' '+m.w)].join(' ').toLowerCase();
+const hay=t=>[t.title,t.gist,t.next,t.now,t.note,t.src,t.asg,t.project,t.need,...who(t).map(pname),...(t.links||[]).map(l=>l.t),jlinks(t).length?'jira '+stage(t):'',...(t.mails||[]).map(m=>m.s+' '+m.w)].join(' ').toLowerCase();
 const words=s=>s.trim().toLowerCase().split(/\s+/).filter(Boolean);
-const filtered=v=>{const q=words(ui.q);return live().filter(t=>v.f(t)&&(!ui.fNeed||t.need===ui.fNeed)&&(!ui.fWho||who(t).includes(ui.fWho))&&(!ui.fPr||(t.pr||'-')===ui.fPr)&&(!q.length||(h=>q.every(w=>h.includes(w)))(hay(t))))};
+const filtered=v=>{const q=words(ui.q);return live().filter(t=>v.f(t)&&(!ui.fNeed||t.need===ui.fNeed)&&(!ui.fWho||who(t).includes(ui.fWho))&&(!ui.fPr||(t.pr||'-')===ui.fPr)&&(!ui.fJira||(jlinks(t).length?'Есть в Jira':'Нет в Jira')===ui.fJira)&&(!q.length||(h=>q.every(w=>h.includes(w)))(hay(t))))};
 const bucket=t=>!okDate(t.ctl)?'Без даты':t.ctl<=today()?'Сегодня и раньше':days(t.ctl)<=7?'Ближайшие 7 дней':days(t.ctl)<=14?'Следующая неделя':'Позже';
 function groups(list,v){
   if(v.k==='today'){const l=pickToday(),s=live().filter(t=>!l.includes(t)&&okDate(t.ctl)&&days(t.ctl)<=7).sort(SORT.ctl[1]);
     return[['Главное на сегодня',l.slice(0,LIMIT),{c:'#6340e8',i:'fire'}],['Ещё на сегодня',l.slice(LIMIT),{c:'#2563d9',i:'clock'}],['Ближайшие 7 дней',s,{c:'#626075',i:'cal'}]].filter((g,i)=>!i||g[1].length)}
-  const g=v.project&&ui.group==='project'?'need':ui.group,by=f=>x=>list.filter(t=>f(t)===x).sort(SORT[ui.sort][1]);
+  const g=v.project&&ui.group==='project'?'need':ui[gkey(v)],by=f=>x=>list.filter(t=>f(t)===x).sort(SORT[ui.sort][1]);
   if(g==='project'){const b=by(t=>t.project);return projects().map(p=>[p,b(p),{c:pcolor(p),i:'folder',set:{project:p}}])}
   if(g==='pr'){const b=by(t=>PR[t.pr]?t.pr:'');return[...Object.keys(PR),''].map(p=>[p||'Без приоритета',b(p),{c:p==='Высокий'?'#a86400':PR[p]&&p!=='Низкий'?PR[p]:'#626075',i:'flag',set:{pr:p}}])}
   if(g==='who'){const b=by(t=>who(t)[0]||'');return[...new Set(list.map(t=>who(t)[0]||''))].sort((a,b)=>(person(b).me|0)-(person(a).me|0)||pname(a).localeCompare(pname(b))).map(i=>[i?pname(i):'Не назначен',b(i),{c:i?HUE[hash(i)%HUE.length]:'#626075',i:'user',set:{who:i?[i]:[]}}])}
   if(g==='ctl'){const b=by(bucket);return['Сегодня и раньше','Ближайшие 7 дней','Следующая неделя','Позже','Без даты'].map(p=>[p,b(p),{c:'#626075',i:'cal'}])}
+  if(g==='jira'){const b=by(stage);return Object.keys(STAGE).map(p=>[p,b(p),{c:STAGE[p][0],i:STAGE[p][1]}]).filter(x=>x[1].length)}
   const b=by(t=>t.need);return Object.keys(NEED).map(n=>[n,b(n),{c:nc(n),i:NEED[n][1],set:{need:n}}]);
 }
 let last='';
@@ -327,7 +340,7 @@ function render(force){
   if(v.k==='closed')return drawClosed(B);
   const l=v.task?filtered(v):live();
   if(v.task&&ui.mode==='cal'){order1=l.map(t=>t.id);return drawCal(B,l)}
-  v.showNeed=v.k==='today'||ui.group!=='need'&&!(v.project&&ui.group==='project');
+  v.showNeed=v.k==='today'||ui[gkey(v)]!=='need'&&!(v.project&&ui.group==='project');
   B.classList.toggle('need',v.showNeed);B.classList.toggle('picking',sel.size>0);
   const G=groups(l,v);
   order1=G.flatMap(g=>g[1].map(t=>t.id));
@@ -337,10 +350,10 @@ function render(force){
 }
 const colHead=v=>{const b=(k,n)=>`<button data-act="sort" data-v="${k}" class="${ui.sort===k&&k!=='smart'&&v.task?'up':''}">${n}</button>`;return`<span></span><span></span>${b('title','Название')}${v.showNeed?'<span>Действие</span>':''}<span>Кто</span>${b('ctl','Контроль')}${b('due','Срок')}${b('smart','Приоритет')}`};
 function drawList(B,G,v){
-  const items=[],narrow=v.tidy||ui.q||ui.fWho||ui.fPr||ui.fNeed||!['list','today'].includes(v.k)&&!v.project;
+  const items=[],narrow=v.tidy||ui.q||ui.fWho||ui.fPr||ui.fNeed||ui.fJira||!['list','today'].includes(v.k)&&!v.project;
   for(const[name,l,o]of G){
-    if(!l.length&&v.k!=='today'&&(ui.group!=='need'||narrow))continue;
-    const key=v.k+ui.group+name,shut=ui.shut[key]??(v.k==='today'&&name==='Ближайшие 7 дней'&&l.length>12);
+    if(!l.length&&v.k!=='today'&&(ui[gkey(v)]!=='need'||narrow))continue;
+    const key=v.k+ui[gkey(v)]+name,shut=ui.shut[key]??(v.k==='today'&&name==='Ближайшие 7 дней'&&l.length>12);
     items.push(['g:'+name,`<button class="t" data-act="fold" data-key="${esc(key)}" aria-expanded="${!shut}"><span class="car" style="display:grid">${ic('car')}</span><span class="pill" style="--c:${o.c}">${ic(o.i)}${esc(name)}</span></button><span class="soft">${l.length}</span>${o.set?`<button class="ib" style="width:26px;height:26px" data-act="make" data-set="${esc(JSON.stringify(o.set))}" aria-label="Добавить: ${esc(name)}" title="Добавить задачу">${ic('plus')}</button>`:''}`,'gh'+(shut?' shut':'')]);
     if(shut)continue;
     if(l.length)items.push(['c:'+name,colHead(v),'cols']);
@@ -348,7 +361,7 @@ function drawList(B,G,v){
     for(const t of l)items.push([t.id,rowHtml(t,v),'row'+(ui.desc||v.k==='today'?' two':'')+(sel.has(t.id)?' sel':'')]);
     if(o.set&&!narrow)items.push(['a:'+name,`<input id="add-${hash(name)}" data-add="${esc(JSON.stringify({...o.set,...preset()}))}" placeholder="+ Добавить задачу" aria-label="Добавить задачу: ${esc(name)}">`,'addrow']);
   }
-  if(!items.length)items.push(['none',`<h2>${all().length?'Здесь пусто':'Задач пока нет'}</h2><p>${ui.q||ui.fWho||ui.fPr||ui.fNeed?'Сними фильтр или измени поиск.':'Подходящих задач сейчас нет.'}</p>`,'state']);
+  if(!items.length)items.push(['none',`<h2>${all().length?'Здесь пусто':'Задач пока нет'}</h2><p>${ui.q||ui.fWho||ui.fPr||ui.fNeed||ui.fJira?'Сними фильтр или измени поиск.':'Подходящих задач сейчас нет.'}</p>`,'state']);
   // keyed patching: untouched rows keep their DOM, so focus and scroll survive live updates
   const have=new Map([...B.children].map(e=>[e.dataset.k,e]));let at=B.firstElementChild;
   for(const[k,h,c]of items){
@@ -372,7 +385,7 @@ let boards=[];
 function drawBoard(B,G){
   boards=G;const b=B.firstElementChild,x=B.scrollLeft,y=B.scrollTop,v=view();
   B.innerHTML=`<div class="board">${G.map(([n,l,o],i)=>`<section class="col" data-col="${i}" style="--c:${o.c}"><header><span class="pill">${ic(o.i)}${esc(n)}</span><span class="soft">${l.length}</span>${o.set?`<button class="ib" data-act="make" data-set="${esc(JSON.stringify(o.set))}" aria-label="Добавить: ${esc(n)}">${ic('plus')}</button>`:''}</header>${
-    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="hd2">${v.project||ui.group==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}${metaHtml(t)}</div><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}<div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
+    l.map(t=>`<article class="card" draggable="true" data-id="${esc(t.id)}"><div class="hd2">${v.project||ui[gkey(v)]==='project'?'':`<span class="tag soft"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}${metaHtml(t)}</div><b tabindex="0" role="button" data-act="open">${esc(t.title)}</b><p>${esc(t.gist||t.next)}</p>${v.showNeed?`<div class="f">${P.need(t)}</div>`:''}<div class="f">${P.who(t)}${P.ctl(t)}${P.due(t)}${PR[t.pr]?btn('pr',t,flag(PR[t.pr]),'Приоритет: '+t.pr):btn('pr',t,none('flag',''),'Приоритет: нет')}</div></article>`).join('')}</section>`).join('')}</div>`;
   if(b)B.scrollTo(x,y);
 }
 function drawCal(B,l){
@@ -410,7 +423,7 @@ function cover(id,on){
   $('app').inert=any;if(any)$('bulk').hidden=true;else drawBulk();
   if(!any&&returnTo?.isConnected)returnTo.focus({preventScroll:true});
 }
-const links=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>/^https:\/\//.test(l.u||'')).map(l=>`<a class="lk" href="${esc(l.u)}" target="_blank" rel="noopener">${ic('link')}${esc(l.t)}</a>`).join('');
+const links=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>/^https:\/\//.test(l.u||'')).map(l=>`<a class="lk" href="${esc(l.u)}" target="_blank" rel="noopener">${ic(jkey(l)?'jira':'link')}${esc(l.t)}${jkey(l)&&l.s?`<span class="soft">${esc(l.s)}</span>`:''}</a>`).join('');
 const area=(k,l,t,ph,c='')=>`<label class="ed ${c}" for="d-${k}">${l}<textarea id="d-${k}" data-f="${k}" rows="1" placeholder="${ph||''}">${esc(t[k])}</textarea></label>`;
 function drawTask(force){
   const t=topics.get(openId),E=$('tbox');
@@ -521,10 +534,10 @@ pop.addEventListener('click',e=>{
 const mopt=(k,v,on,inner)=>`<button class="it" data-ui="${k}" data-v="${esc(v)}" aria-selected="${!!on}">${inner}${on?`<span class="ok">${ic('do')}</span>`:''}</button>`;
 function menu(kind,a){
   if(a===lastAnchor&&performance.now()-shutAt<250)return;
-  if(kind==='group')return show(a,Object.entries(GROUP).map(([k,n])=>mopt('group',k,ui.group===k,n)).join(''));
+  if(kind==='group')return show(a,Object.entries(GROUP).map(([k,n])=>mopt(gkey(view()),k,ui[gkey(view())]===k,n)).join(''));
   if(kind==='sort')return show(a,Object.entries(SORT).map(([k,x])=>mopt('sort',k,ui.sort===k,x[0])).join(''));
   const n={};live().forEach(t=>who(t).forEach(i=>n[i]=(n[i]||0)+1));
-  show(a,'<h3>Действие</h3>'+Object.keys(NEED).map(x=>mopt('fNeed',x,ui.fNeed===x,pill(x))).join('')+'<h3>Приоритет</h3>'+[...Object.keys(PR),'-'].map(x=>mopt('fPr',x,ui.fPr===x,flag(PR[x]||'#b9b7c6')+(x==='-'?'Без приоритета':x))).join('')+'<h3>Кто</h3>'+Object.keys(n).sort((x,y)=>n[y]-n[x]).map(i=>mopt('fWho',i,ui.fWho===i,av(i)+esc(pname(i))+(ui.fWho===i?'':`<em>${n[i]}</em>`))).join(''));
+  show(a,'<h3>Действие</h3>'+Object.keys(NEED).map(x=>mopt('fNeed',x,ui.fNeed===x,pill(x))).join('')+'<h3>Jira</h3>'+['Есть в Jira','Нет в Jira'].map(x=>mopt('fJira',x,ui.fJira===x,ic(x[0]==='Е'?'jira':'x')+x)).join('')+'<h3>Приоритет</h3>'+[...Object.keys(PR),'-'].map(x=>mopt('fPr',x,ui.fPr===x,flag(PR[x]||'#b9b7c6')+(x==='-'?'Без приоритета':x))).join('')+'<h3>Кто</h3>'+Object.keys(n).sort((x,y)=>n[y]-n[x]).map(i=>mopt('fWho',i,ui.fWho===i,av(i)+esc(pname(i))+(ui.fWho===i?'':`<em>${n[i]}</em>`))).join(''));
 }
 function more(id,anchor){
   show(anchor,[['open','tasks','Открыть'],['rename','pen','Переименовать'],['tomorrow','next','Контроль: следующий рабочий день'],['week','cal','Контроль: через неделю'],['sel','do',sel.has(id)?'Снять выбор':'Выбрать']].map(([a,i,n])=>`<button class="it" data-act="${a}">${ic(i)}${n}</button>`).join('')+`<hr><button class="it" data-act="done">${ic('done')}Закрыть задачу</button>`,{ids:[id]});
@@ -541,9 +554,9 @@ const ACT={
   unsel:()=>{sel.clear();render(true)},bulkdone:()=>finish([...sel]),
   mode:(_,b)=>{ui.mode=b.dataset.v;keep();render(true)},desc:()=>{ui.desc=!ui.desc;keep();render(true)},slim:()=>{ui.slim=!ui.slim;keep();render(true)},
   sort:(_,b)=>{ui.sort=ui.sort===b.dataset.v?'smart':b.dataset.v;keep();render(true)},
-  menu:(_,b)=>menu(b.dataset.v,b),nofilter:()=>{ui.fNeed=ui.fWho=ui.fPr='';keep();render(true)},
+  menu:(_,b)=>menu(b.dataset.v,b),nofilter:()=>{ui.fNeed=ui.fWho=ui.fPr=ui.fJira='';keep();render(true)},
   fold:(_,b)=>{ui.shut[b.dataset.key]=b.getAttribute('aria-expanded')==='true';keep();render(true)},
-  person:(_,b)=>{cover('pal',false);ui.fNeed=ui.fPr='';ui.fWho=b.dataset.v;ui.mode='list';keep();if(location.hash==='#list')render(true);else location.hash='list'},
+  person:(_,b)=>{cover('pal',false);ui.fNeed=ui.fPr=ui.fJira='';ui.fWho=b.dataset.v;ui.mode='list';keep();if(location.hash==='#list')render(true);else location.hash='list'},
   nav:(_,b)=>{cover('pal',false);location.hash=b.dataset.v},
   make:(_,b)=>{cover('pal',false);openMake(b?.dataset.set?JSON.parse(b.dataset.set):undefined)},nomake:closeMake,palette:openPal,
   month:(_,b)=>{const n=+b.dataset.v;calM=n?new Date(calM.getFullYear(),calM.getMonth(),calM.getDate()+28*n):new Date();render(true)},calf:(_,b)=>{ui.calF=b.dataset.v;keep();render(true)},
