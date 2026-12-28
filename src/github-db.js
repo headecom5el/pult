@@ -20,6 +20,9 @@
   const apply = (s, ops) => {
     const o = { topics: { ...s.topics }, people: { ...s.people }, meta: { ...s.meta } };
     for (const p of ops) o[p.col][p.id] = { ...o[p.col][p.id], ...p.patch };
+    // Every task gets the next free number. It is counted on the newest version at each save, so numbers do not repeat.
+    let top = Math.max(0, ...Object.values(o.topics).map((t) => t.num || 0));
+    for (const i in o.topics) if (!o.topics[i].num) o.topics[i] = { ...o.topics[i], num: ++top };
     return o;
   };
   const snap = (col, id) => {
@@ -79,7 +82,7 @@
       try {
         if (i) { await sleep(300 * i); await read(true); }
         const next = apply(store, ops);
-        const message = [...new Set(ops.map((p) => `${p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
+        const message = [...new Set(ops.map((p) => `${p.col === 'topics' ? 'П-' + next.topics[p.id].num : p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
         const j = await (await call('PUT', { message, content: encode(dump(next)), sha })).json();
         old.add(sha); store = next; sha = j.content.sha; old.delete(sha); etag = null; savedAt = Date.now();
         break;
