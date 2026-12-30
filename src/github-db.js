@@ -53,6 +53,7 @@
   function pull() {
     clearTimeout(timer);
     return pulling ??= (async () => {
+      await null; // `pulling` must be assigned first: without it a refresh during a save finished at once and blocked all later ones
       try {
         if (!saving && (await read())) { loaded = true; fire(); }
         note('');
