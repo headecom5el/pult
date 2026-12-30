@@ -2,7 +2,7 @@
 // Storage: one JSON file in a private GitHub repository; every save is a commit.
 (() => {
   const REPO = 'headecom5el/pult-data', FILE = 'data.json', KEY = 'pult.token';
-  const URL_ = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+  const API = `https://api.github.com/repos/${REPO}/`, URL_ = API + 'contents/' + FILE;
   const POLL = 10000, GATHER = 500;
   let store = { topics: {}, people: {}, meta: {} };
   let sha = null, etag = null, loaded = false, timer = null, token = null, pulling = null, saving = false, saveTimer = null, savedAt = 0, changed = 0;
@@ -31,8 +31,8 @@
   };
   const fire = () => loaded && watch.forEach((w) => w.cb(snap(w.col, w.id)));
 
-  async function call(method = 'GET', body, headers = {}) {
-    const r = await fetch(URL_, { method, cache: 'no-store', referrerPolicy: 'no-referrer', body: body && JSON.stringify(body),
+  async function call(method = 'GET', body, headers = {}, url = URL_) {
+    const r = await fetch(url, { method, cache: 'no-store', referrerPolicy: 'no-referrer', body: body && JSON.stringify(body),
       headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token, ...headers } });
     if (r.status === 401) throw fault('auth');
     if (r.status === 404) throw fault('missing');
@@ -72,6 +72,35 @@
     mine = text; el.textContent = text; el.hidden = !text;
   }
 
+  // One line of the commit message per edit; the event log shows these lines until log/ catches up.
+  const STATE = { draft: 'черновик', queued: 'в очередь', done: 'отправлено', skip: 'не отправляем', fail: 'не вышло' };
+  function told(p, next) {
+    const d = next[p.col][p.id], fields = Object.keys(p.patch).filter((k) => k !== 'log').join(', ');
+    if (p.id.startsWith('out-')) return `P-${next.topics[d.topic]?.num}: Исходящие, ${d.sys === 'tg' ? 'Telegram' : d.sys === 'mail' ? 'почта' : d.sys} ${d.key || ''}: ${p.patch.state ? STATE[d.state] : 'правка текста'}`;
+    if (p.col !== 'topics') return `${p.id}: ${fields}`;
+    const had = (store.topics[p.id]?.log || []).map((l) => l.at + l.text), l = p.patch.log?.at(-1);
+    return `P-${d.num}: ${!l || had.includes(l.at + l.text) ? fields : l.say ? 'Комментарий в карточке' : l.text}`; // an undo brings no new entry
+  }
+
+  // The event log: log/YYYY-MM.json is written by tools/pult.py; edits made here after it are read from the commit list.
+  const file = async (m) => { try { return await (await call('GET', null, { accept: 'application/vnd.github.raw+json' }, API + `contents/log/${m}.json`)).json(); } catch (e) { if (e.code === 'missing') return null; throw e; } };
+  async function log(months) {
+    const d = new Date(); d.setDate(1);
+    const name = () => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    let events = [], upto = null, more = false, got = 0;
+    for (let i = 0; i <= months + 1 && got <= months; i++, d.setMonth(d.getMonth() - 1)) {
+      const f = await file(name());
+      if (!f) { if (got) break; continue; } // a new month starts without a file
+      if (got++ === months) { more = true; break; }
+      upto ??= f.upto; events = f.events.concat(events);
+    }
+    const list = await (await call('GET', null, {}, API + `commits?path=${FILE}&per_page=100`)).json();
+    const end = list.findIndex((c) => c.sha === upto);
+    const tail = list.slice(0, end < 0 ? undefined : end).filter((c) => c.commit.author.name !== 'Claude').reverse().flatMap((c) =>
+      c.commit.message.split(/\n|; (?=P-\d+: )/).map((x) => /^P-(\d+): (.+)/.exec(x)).filter(Boolean).map(([, n, x]) => ({ at: c.commit.author.date, n: +n, s: x.startsWith('Исходящие,') ? 'out' : 'pult', w: 'me', x })));
+    return { events: events.concat(tail), more };
+  }
+
   // Edits made close together go into one commit; one save runs at a time.
   async function flush() {
     if (saving || !pending.length) return;
@@ -83,7 +112,7 @@
       try {
         if (i) { await sleep(300 * i); await read(true); }
         const next = apply(store, ops);
-        const message = [...new Set(ops.map((p) => `${p.col === 'topics' ? 'P-' + next.topics[p.id].num : p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
+        const message = [...new Set(ops.map((p) => told(p, next)))].join('\n').slice(0, 1500);
         const j = await (await call('PUT', { message, content: encode(dump(next)), sha })).json();
         old.add(sha); store = next; sha = j.content.sha; old.delete(sha); etag = null; savedAt = Date.now();
         break;
@@ -106,6 +135,7 @@
 
   const doc = (col, id) => ({ id, update: (d) => send(col, id, d), set: (d) => send(col, id, d), onSnapshot: (cb) => { watch.push({ col, id, cb }); if (loaded) cb(snap(col, id)); } });
   const db = {
+    log, version: () => sha,
     doc: (path) => doc(...path.split('/')),
     collection: (col) => ({ doc: () => doc(col, crypto.randomUUID()), limit: () => ({ onSnapshot: (cb) => { watch.push({ col, cb }); if (loaded) cb(snap(col)); } }) }),
   };
