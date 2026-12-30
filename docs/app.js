@@ -2,7 +2,7 @@
 // Storage: one JSON file in a private GitHub repository; every save is a commit.
 (() => {
   const REPO = 'headecom5el/pult-data', FILE = 'data.json', KEY = 'pult.token';
-  const URL_ = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+  const API = `https://api.github.com/repos/${REPO}/`, URL_ = API + 'contents/' + FILE;
   const POLL = 10000, GATHER = 500;
   let store = { topics: {}, people: {}, meta: {} };
   let sha = null, etag = null, loaded = false, timer = null, token = null, pulling = null, saving = false, saveTimer = null, savedAt = 0, changed = 0;
@@ -31,8 +31,8 @@
   };
   const fire = () => loaded && watch.forEach((w) => w.cb(snap(w.col, w.id)));
 
-  async function call(method = 'GET', body, headers = {}) {
-    const r = await fetch(URL_, { method, cache: 'no-store', referrerPolicy: 'no-referrer', body: body && JSON.stringify(body),
+  async function call(method = 'GET', body, headers = {}, url = URL_) {
+    const r = await fetch(url, { method, cache: 'no-store', referrerPolicy: 'no-referrer', body: body && JSON.stringify(body),
       headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + token, ...headers } });
     if (r.status === 401) throw fault('auth');
     if (r.status === 404) throw fault('missing');
@@ -72,6 +72,35 @@
     mine = text; el.textContent = text; el.hidden = !text;
   }
 
+  // One line of the commit message per edit; the event log shows these lines until log/ catches up.
+  const STATE = { draft: 'черновик', queued: 'в очередь', done: 'отправлено', skip: 'не отправляем', fail: 'не вышло' };
+  function told(p, next) {
+    const d = next[p.col][p.id], fields = Object.keys(p.patch).filter((k) => k !== 'log').join(', ');
+    if (p.id.startsWith('out-')) return `P-${next.topics[d.topic]?.num}: Исходящие, ${d.sys === 'tg' ? 'Telegram' : d.sys === 'mail' ? 'почта' : d.sys} ${d.key || ''}: ${p.patch.state ? STATE[d.state] : 'правка текста'}`;
+    if (p.col !== 'topics') return `${p.id}: ${fields}`;
+    const had = (store.topics[p.id]?.log || []).map((l) => l.at + l.text), l = p.patch.log?.at(-1);
+    return `P-${d.num}: ${!l || had.includes(l.at + l.text) ? fields : l.say ? 'Комментарий в карточке' : l.text}`; // an undo brings no new entry
+  }
+
+  // The event log: log/YYYY-MM.json is written by tools/pult.py; edits made here after it are read from the commit list.
+  const file = async (m) => { try { return await (await call('GET', null, { accept: 'application/vnd.github.raw+json' }, API + `contents/log/${m}.json`)).json(); } catch (e) { if (e.code === 'missing') return null; throw e; } };
+  async function log(months) {
+    const d = new Date(); d.setDate(1);
+    const name = () => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    let events = [], upto = null, more = false, got = 0;
+    for (let i = 0; i <= months + 1 && got <= months; i++, d.setMonth(d.getMonth() - 1)) {
+      const f = await file(name());
+      if (!f) { if (got) break; continue; } // a new month starts without a file
+      if (got++ === months) { more = true; break; }
+      upto ??= f.upto; events = f.events.concat(events);
+    }
+    const list = await (await call('GET', null, {}, API + `commits?path=${FILE}&per_page=100`)).json();
+    const end = list.findIndex((c) => c.sha === upto);
+    const tail = list.slice(0, end < 0 ? undefined : end).filter((c) => c.commit.author.name !== 'Claude').reverse().flatMap((c) =>
+      c.commit.message.split(/\n|; (?=P-\d+: )/).map((x) => /^P-(\d+): (.+)/.exec(x)).filter(Boolean).map(([, n, x]) => ({ at: c.commit.author.date, n: +n, s: x.startsWith('Исходящие,') ? 'out' : 'pult', w: 'me', x })));
+    return { events: events.concat(tail), more };
+  }
+
   // Edits made close together go into one commit; one save runs at a time.
   async function flush() {
     if (saving || !pending.length) return;
@@ -83,7 +112,7 @@
       try {
         if (i) { await sleep(300 * i); await read(true); }
         const next = apply(store, ops);
-        const message = [...new Set(ops.map((p) => `${p.col === 'topics' ? 'P-' + next.topics[p.id].num : p.id}: ${Object.keys(p.patch).filter((k) => k !== 'log').join(', ')}`))].join('; ').slice(0, 200);
+        const message = [...new Set(ops.map((p) => told(p, next)))].join('\n').slice(0, 1500);
         const j = await (await call('PUT', { message, content: encode(dump(next)), sha })).json();
         old.add(sha); store = next; sha = j.content.sha; old.delete(sha); etag = null; savedAt = Date.now();
         break;
@@ -106,6 +135,7 @@
 
   const doc = (col, id) => ({ id, update: (d) => send(col, id, d), set: (d) => send(col, id, d), onSnapshot: (cb) => { watch.push({ col, id, cb }); if (loaded) cb(snap(col, id)); } });
   const db = {
+    log, version: () => sha,
     doc: (path) => doc(...path.split('/')),
     collection: (col) => ({ doc: () => doc(col, crypto.randomUUID()), limit: () => ({ onSnapshot: (cb) => { watch.push({ col, cb }); if (loaded) cb(snap(col)); } }) }),
   };
@@ -339,6 +369,7 @@ function view(){
   const h=location.hash.slice(1);
   if(V[h])return{k:h,name:V[h][0],icon:V[h][1],f:V[h][2],task:true,tidy:h==='tidy'};
   if(h==='out')return{k:h,name:'Исходящие',icon:'send'};
+  if(h==='log')return{k:h,name:'Лог событий',icon:'clock'};
   if(h==='closed')return{k:h,name:'Закрыто',icon:'done'};
   if(h==='people')return{k:h,name:'Люди',icon:'people'};
   const m=/^p-(\d+)$/.exec(h),p=m&&projects()[m[1]-1];
@@ -346,7 +377,7 @@ function view(){
 }
 function drawNav(v){
   const L=live(),cur=k=>v.k===k?' aria-current="page"':'';
-  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['out','Исходящие','send'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}${k==='out'&&outOpen()?`<b class="cnt">${outOpen()}</b>`:''}</a>`).join('');
+  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['out','Исходящие','send'],['log','Лог','clock'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}${k==='out'&&outOpen()?`<b class="cnt">${outOpen()}</b>`:''}</a>`).join('');
   $('side').innerHTML='<h2>Задачи</h2>'+Object.entries(V).map(([k,[n,i,f]])=>`<a href="#${k}"${cur(k)}>${ic(i)}<b class="ell" style="font-weight:inherit">${n}</b><span>${L.filter(f).length}</span></a>`).join('')
     +'<h2>Проекты</h2>'+projects().map((p,i)=>`<a href="#p-${i+1}"${cur('p-'+(i+1))}>${pi(p)}<b class="ell" style="font-weight:inherit" title="${esc(p)}">${esc(p)}</b><span>${L.filter(t=>t.project===p).length}</span></a>`).join('');
   $('me').innerHTML=myId()?av(myId()):'';
@@ -357,7 +388,8 @@ function drawTools(v){
   $('h').textContent=v.k==='today'?(s=>s[0].toUpperCase()+s.slice(1))(WD[new Date().getDay()])+', '+new Date().getDate()+' '+MONG[new Date().getMonth()]:v.name;
   $('ci').innerHTML=v.project?pi(v.project):`<span class="soft" style="display:grid">${ic(v.icon)}</span>`;
   $('sync').textContent=meta.syncedAt?'Сверка с источниками: '+fmt(meta.syncedAt).toLowerCase():'';
-  $('tabs').hidden=!v.task;$('tools').hidden=!v.task;
+  $('tabs').hidden=!v.task;$('tools').hidden=!v.task&&v.k!=='log';
+  if(v.k==='log')return putTools(logTools(),'Поиск в логе',LG.q);
   if(!v.task)return;
   $('tabs').innerHTML=[['list','Список','list'],['board','Доска','board'],['cal','Календарь','cal']].map(([k,n,i])=>`<button data-act="mode" data-v="${k}" aria-pressed="${ui.mode===k}">${ic(i)}${n}</button>`).join('');
   const nf=[ui.fNeed,ui.fWho,ui.fPr,ui.fJira,ui.fFeat].filter(Boolean).length,nd=ui.fCtl||ui.fDue;
@@ -365,7 +397,13 @@ function drawTools(v){
   const h=(ui.mode==='cal'?'':`<button class="btn" data-act="menu" data-v="group">${ic('group')}Группа: ${GROUP[ui[gkey(v)]]}</button><button class="btn" data-act="menu" data-v="sort">${ic('sort')}${SORT[ui.sort][0]}</button>`)
    +`<button class="btn ${nf?'on':''}" data-act="menu" data-v="filter">${ic('filter')}Фильтр${nf?': '+[ui.fNeed,ui.fWho&&surname(ui.fWho),ui.fPr&&(ui.fPr==='-'?'Без приоритета':ui.fPr),ui.fJira,ui.fFeat].filter(Boolean).map(esc).join(', '):''}</button>${df('fCtl','ctl','eye','Контроль')}${df('fDue','due','cal','Крайний срок')}${nf||nd?`<button class="ib" data-act="nofilter" aria-label="Сбросить фильтр" title="Сбросить фильтр">${ic('x')}</button>`:''}`
    +(ui.mode==='list'?`<button class="btn ${ui.desc?'on':''}" data-act="desc" aria-pressed="${!!ui.desc}" aria-label="Показывать суть" title="Показывать суть">${ic('text')}</button>`:'');
-  if(h!==toolSrc||!$('q')){toolSrc=h;const q=$('q'),f=q&&document.activeElement===q,p=f&&q.selectionStart;$('tools').innerHTML=h+`<label class="q">${ic('search')}<input id="q" type="search" placeholder="Поиск в списке" aria-label="Поиск в списке"></label>`;$('q').value=ui.q;if(f){$('q').focus();$('q').setSelectionRange(p,p)}}
+  putTools(h,'Поиск в списке',ui.q);
+}
+function putTools(h,hint,val){
+  if(h===toolSrc&&$('q'))return;
+  toolSrc=h;const q=$('q'),f=q&&document.activeElement===q,p=f&&q.selectionStart;
+  $('tools').innerHTML=h+`<label class="q">${ic('search')}<input id="q" type="search" placeholder="${hint}" aria-label="${hint}"></label>`;$('q').value=val;
+  if(f){$('q').focus();$('q').setSelectionRange(p,p)}
 }
 const hay=t=>[num(t)+' ',t.title,t.gist,t.next,t.now,t.note,t.src,t.asg,t.project,t.need,...who(t).map(pname),...(t.links||[]).map(l=>l.t),...Object.keys(TR).map(k=>tlinks(k,t).length?k+' '+stage(k,t):''),...(t.mails||[]).map(m=>m.s+' '+m.w)].join(' ').toLowerCase();
 // P-36 also typed with a Russian letter or in the wrong keyboard layout: п-36, р-36, з-36
@@ -399,6 +437,7 @@ function render(force){
   if(kind!==last){B.innerHTML=kind==='today'?'<div class="home"><div id="tiles"></div><div id="rows"></div><div id="aside"></div></div>':'';last=kind}
   if(v.k==='people')return drawPeople(B);
   if(v.k==='closed')return drawClosed(B);
+  if(v.k==='log')return drawLog(B);
   if(v.k==='out')return drawOut(B);
   const l=v.task?filtered(v):live();
   if(v.task&&ui.mode==='cal'){order1=l.map(t=>t.id);return drawCal(B,l)}
@@ -480,6 +519,32 @@ function drawOut(B){
   if(B.querySelector('textarea:focus,input:focus'))return;
   const q=outs(['queued']).length;
   B.innerHTML=`<div class="outs">${q?`<p class="say2">${ic('send')}<span>В очереди: ${q}. Напиши Claude «разнеси»: он проверит источники и выполнит всё, что в очереди.</span></p>`:''}${Object.entries(OST).map(([k,[n]])=>{const l=outs([k]).slice(0,k==='done'?30:999);return l.length?`<h2>${k==='draft'?'Черновики':n} <span class="soft">${l.length}</span></h2>${l.map(o=>outItem(o,1)).join('')}`:''}).join('')||'<div class="state"><h2>Отправлять нечего</h2><p>Закрой задачу, которая связана с feat, Jira, чатом или письмом. Здесь появится ответ для источника.</p></div>'}</div>`;
+}
+/* event log: who did what and where, newest first */
+const LG={ev:null,more:false,months:1,max:300,q:'',src:'',ver:null,busy:false,err:false};
+const LS={mail:['Почта','mail','#2563d9'],tg:['Telegram','send','#0d7670'],jira:['Jira','jira','#2563d9'],feat:['feat','feat','#6340e8'],sync:['Сверка','bolt','#a86400'],pult:['Pult','pen','#626075'],out:['Исходящие','send','#1c7a48']};
+const logTools=()=>`<div class="seg" role="group" aria-label="Источник">${[['','Все'],...Object.entries(LS).map(([k,x])=>[k,x[0]])].map(([k,n])=>`<button data-act="logsrc" data-v="${k}" aria-pressed="${LG.src===k}">${n}</button>`).join('')}</div>`;
+async function loadLog(){
+  const v=db.version()+'/'+LG.months;if(LG.busy||LG.ver===v)return;
+  LG.busy=true;
+  try{const r=await db.log(LG.months);LG.ev=r.events.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));LG.more=r.more;LG.ver=v;LG.err=false}catch{LG.err=true;LG.ver=v}
+  LG.busy=false;if(view().k==='log')render();
+}
+// edits not yet described in log/ may come as bare field names
+const FN={...LABEL,note:'Заметка',result:'Итог',open:'Открыта или закрыта',tidy:'Разбор'};
+const logText=x=>/^[a-z]+(, [a-z]+)*$/i.test(x)?'Правка: '+([...new Set(x.split(', ').map(k=>FN[k]).filter(Boolean))].join(', ').toLowerCase()||'другое'):x;
+function drawLog(B){
+  loadLog();
+  if(!LG.ev){B.innerHTML=`<div class="state"><h2>${LG.err?'Лог не загрузился':'Загружаю лог'}</h2>${LG.err?'<p>Проверь связь и открой раздел ещё раз.</p>':''}</div>`;return}
+  const by=new Map(all().map(t=>[t.num,t])),meName=(person(myId()).name||'').split(' ')[1],q=words(LG.q);
+  const wh=e=>e.w==='me'||e.w===meName?'Я':e.w==='feat'||e.w==='Jira'?'':e.w;
+  const L=LG.ev.filter(e=>(!LG.src||e.s===LG.src)&&(!q.length||(h=>q.every(w=>h.includes(w)))([(e.n?'P-'+e.n:'')+' ',by.get(e.n)?.title,LS[e.s]?.[0],wh(e),logText(e.x)].join(' ').toLowerCase())));
+  let day='',h='';
+  for(const e of L.slice(0,LG.max)){
+    const d=new Date(e.at),x=iso(d),t=by.get(e.n),S=LS[e.s]||LS.pult;
+    if(x!==day){day=x;h+=`<h2>${fmt(x)}${/^\d/.test(fmt(x))?'':', '+dm(x)} <span class="soft">${L.filter(y=>iso(new Date(y.at))===x).length}</span></h2>`}
+    h+=`<div class="ev1"><time class="soft">${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span class="src" style="--c:${S[2]}" title="${S[0]}">${ic(S[1])}</span><div>${t?`<button data-act="open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b> <span class="soft">P-${e.n}</span></button>`:''}<p>${wh(e)?`<span class="soft">${esc(wh(e))}:</span> `:''}${esc(logText(e.x))}</p></div></div>`}
+  B.innerHTML=`<div class="log">${h||'<div class="state"><h2>Ничего не нашлось</h2><p>Измени поиск или источник.</p></div>'}${L.length>LG.max||LG.more?`<button class="btn" data-act="logmore">Показать раньше</button>`:''}</div>`;
 }
 function drawPeople(B){
   if(B.querySelector('input:focus'))return;
@@ -645,6 +710,7 @@ const ACT={
   more:(id,b)=>more(id,b),
   sel:(id,b,e)=>{const on=!sel.has(id);if(e?.shiftKey&&lastSel&&order1.includes(lastSel)){const[a,z]=[order1.indexOf(lastSel),order1.indexOf(id)].sort((x,y)=>x-y);order1.slice(a,z+1).forEach(i=>on?sel.add(i):sel.delete(i))}else on?sel.add(id):sel.delete(id);lastSel=id;render(true)},
   unsel:()=>{sel.clear();render(true)},bulkdone:()=>finish([...sel]),
+  logsrc:(_,b)=>{LG.src=b.dataset.v;LG.max=300;$('body').scrollTop=0;render(true)},logmore:()=>{if(LG.ev.length>LG.max)LG.max+=300;else LG.months++;render(true)},
   mode:(_,b)=>{ui.mode=b.dataset.v;keep();render(true)},desc:()=>{ui.desc=!ui.desc;keep();render(true)},slim:()=>{ui.slim=!ui.slim;keep();render(true)},
   sort:(_,b)=>{ui.sort=ui.sort===b.dataset.v?'smart':b.dataset.v;keep();render(true)},
   menu:(_,b)=>menu(b.dataset.v,b),nofilter:()=>{ui.fNeed=ui.fWho=ui.fPr=ui.fJira=ui.fFeat=ui.fCtl=ui.fDue='';keep();render(true)},
@@ -724,7 +790,7 @@ document.addEventListener('submit',async e=>{
   const ref=db.collection('people').doc();document.activeElement.blur();
   try{await ref.set({name:n,job:j,email:m,kind:'ext'});toast('Добавлено в справочник: '+n,1)}catch{warn('Человек не сохранился, попробуй ещё раз.')}
 });
-document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;render(true)}else if(e.target.id==='pq2')drawPal()});
+document.addEventListener('input',e=>{if(e.target.id==='q'){if(view().k==='log'){LG.q=e.target.value;LG.max=300}else ui.q=e.target.value;render(true)}else if(e.target.id==='pq2')drawPal()});
 /* drag between board columns and calendar days */
 let drag=null;const unmark=c=>document.querySelectorAll('.over').forEach(x=>x!==c&&x.classList.remove('over'));
 document.addEventListener('dragstart',e=>{const c=e.target.closest?.('.card,.ev[data-id]');if(c){drag=c.dataset.id;c.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',drag)}});
