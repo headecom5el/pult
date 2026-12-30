@@ -226,32 +226,41 @@ function save(id,patch){
 }
 const LABEL={next:'Шаг',ctl:'Контроль',due:'Срок',need:'Действие',who:'Ответственный',project:'Проект',pr:'Приоритет',title:'Название',gist:'Суть'};
 const shown=(k,v)=>k==='ctl'||k==='due'?(okDate(v)?dm(v):''):k==='who'?[].concat(v||[]).map(pname).join(', '):v;
-/* outbox: replies to feat and Jira. The page only prepares them; Claude carries out what is queued.
+/* outbox: replies to the sources of a task. The page only prepares them; Claude carries out what is queued.
+   Telegram messages are never queued: the owner sends them. For a letter Claude only saves a draft reply.
    Stored next to meta/info as meta/out-*, so an older open tab does not drop them on save. */
+const TG=/^https:\/\/web\.telegram\.org\/a\/#-?\d+$/;
+const SYS={jira:['Jira','jira'],feat:['feat','feat'],tg:['Telegram','send'],mail:['Почта','mail']};
 const DOES={comment:'Комментарий',due:'Сменить срок',close:'Закрыть задачу'};
 const OST={draft:['Черновик','#6340e8','pen'],queued:['В очереди','#2563d9','clock'],fail:['Не вышло','#c02a3c','x'],done:['Сделано','#1c7a48','do']};
 const outs=(st,id)=>[...out].filter(([,o])=>(!id||o.topic===id)&&st.includes(o.state)).map(([i,o])=>({...o,id:i})).sort((a,b)=>(b.at||'').localeCompare(a.at||'')||(b.n||0)-(a.n||0));
 const outOpen=()=>outs(['draft','queued','fail']).length;
-// a finished issue needs no reply
-const active=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>tracker(l)&&!['Готово','Не найдена'].includes(stageOf(l.s)));
+// where a reply can go: unfinished issues, linked chats, the latest letter
+const active=t=>{const L=Array.isArray(t.links)?t.links:[],m=[...(t.mails||[])].sort((a,b)=>(b.d||'').localeCompare(a.d||''))[0];
+  return[...L.filter(l=>tracker(l)&&!['Готово','Не найдена'].includes(stageOf(l.s))).map(l=>({sys:tracker(l),u:l.u,key:tkey(tracker(l),l)})),
+    ...L.filter(l=>TG.test(l.u||'')).map(l=>({sys:'tg',u:l.u,key:l.t})),...(m?[{sys:'mail',u:'mail',key:m.w||'',sub:m.s||'',md:m.d||''}]:[])]};
+const outName=o=>(o.sys==='feat'?'feat ':'')+o.key;
+const does=o=>o.sys==='tg'?'Сообщение':o.sys==='mail'?'Ответ на письмо':DOES[o.act];
 function putOut(id,p){
   out.set(id,{...out.get(id),...p});
   db.doc('meta/'+id).update(p).catch(()=>warn('Действие для источника не сохранилось. Проверь соединение и повтори.'));
 }
 // returns [id, patch that takes it back]
 function propose(t,l,act,extra,state='draft'){
-  const sys=tracker(l),was=act!=='comment'||extra?.auto?outs(['draft','queued','fail'],t.id).find(o=>o.u===l.u&&o.act===act&&(act!=='comment'||o.auto)):null;
+  const was=act!=='comment'||extra?.auto?outs(['draft','queued','fail'],t.id).find(o=>o.u===l.u&&o.act===act&&(act!=='comment'||o.auto)):null;
   const id=was?.id||'out-'+crypto.randomUUID().slice(0,8),back=was?{state:was.state,due:was.due||'',text:was.text||''}:{state:'skip'};
-  putOut(id,{topic:t.id,sys,key:tkey(sys,l),u:l.u,act,text:was?.text||'',state,at:today(),n:Date.now(),res:'',...extra});
+  putOut(id,{topic:t.id,...l,act,text:was?.text||'',state,at:today(),n:Date.now(),res:'',...extra});
   return[id,back];
 }
 // what an edit in the card means for the source; in Jira we may only comment, dates and statuses belong to the assignees
 function reflect(id,patch){
-  const t=topics.get(id),made=[],L=Object.keys(TR).map(k=>active(t).find(l=>tracker(l)===k)).filter(Boolean);
+  const t=topics.get(id),made=[],A=active(t),L=Object.keys(TR).map(k=>A.find(l=>l.sys===k)).filter(Boolean);
   const drop=f=>outs(['draft'],id).filter(f).forEach(o=>{made.push([o.id,{state:o.state}]);putOut(o.id,{state:'skip'})});
   if(patch.open===true)drop(o=>o.auto);
-  else if(patch.open===false){drop(o=>o.act==='due');for(const l of L)made.push(tracker(l)==='feat'?propose(t,l,'close',{text:t.result||'',auto:true}):propose(t,l,'comment',{text:t.result||'Со стороны e-commerce вопрос закрыт.',auto:true}))}
-  else if(okDate(patch.due))for(const l of L)made.push(tracker(l)==='feat'?propose(t,l,'due',{due:patch.due,auto:true}):propose(t,l,'comment',{text:'Предлагаем новый срок: '+(+patch.due.slice(8))+' '+MONG[patch.due.slice(5,7)-1]+'. Подтвердите, пожалуйста.',auto:true}));
+  else if(patch.open===false){drop(o=>o.act==='due');for(const l of L)made.push(l.sys==='feat'?propose(t,l,'close',{text:t.result||'',auto:true}):propose(t,l,'comment',{text:t.result||'Со стороны e-commerce вопрос закрыт.',auto:true}));
+    // no issue to update: offer one message, to the chat or as a reply to the letter
+    if(!L.length&&A[0])made.push(propose(t,A[0],'comment',{text:'По теме «'+t.title+'»: '+(t.result||'вопрос закрыт.'),auto:true}))}
+  else if(okDate(patch.due))for(const l of L)made.push(l.sys==='feat'?propose(t,l,'due',{due:patch.due,auto:true}):propose(t,l,'comment',{text:'Предлагаем новый срок: '+(+patch.due.slice(8))+' '+MONG[patch.due.slice(5,7)-1]+'. Подтвердите, пожалуйста.',auto:true}));
   return made;
 }
 // list: [[id, patch], ...]; one undo step for all of them
@@ -275,8 +284,9 @@ function commit(list,msg){
   if(draft&&list.some(x=>x[0]==='new'))drawMake();
   if(!step.length)return;
   step.outs=made;history.push(step);if(history.length>50)history.shift();
-  const to=[...new Set(made.filter(([i])=>out.get(i).state==='draft').map(([i])=>TR[out.get(i).sys].n))];
-  if(msg&&to.length)msg+='. Предложение для '+to.join(' и ')+' - в «Исходящих»';
+  const to=[...new Set(made.filter(([i])=>out.get(i).state==='draft').map(([i])=>SYS[out.get(i).sys][0]))];
+  if(msg&&to.length)msg+='. Ответ для источника ('+to.join(', ')+') ждёт в «Исходящих»';
+  else if(msg&&list.every(([,p])=>p.open===false))msg+='. Отвечать некуда: активной связи с источником нет';
   if(msg)toast(step.length>1?msg+' ('+step.length+')':msg);
   render();if(openId)setTimeout(drawTask,0);
 }
@@ -311,7 +321,7 @@ const P={
  pr:t=>btn('pr',t,PR[t.pr]?flag(PR[t.pr])+`<span>${t.pr}</span>`:none('flag','Приоритет'),'Приоритет: '+(t.pr||'нет')),
  project:t=>btn('project',t,t.project?`<i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}`:none('folder','Проект'),'Проект: '+(t.project||'не выбран'))};
 const says=t=>(t.log||[]).filter(l=>l.say).length;
-const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).filter(x=>!tracker(x)).length,c=says(t);return m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:''};
+const metaHtml=t=>{const m=(t.mails||[]).length,l=(t.links||[]).filter(x=>!tracker(x)&&!TG.test(x.u||'')).length,c=says(t);return m+l+c||t.note?`<span class="meta">${m?`<span title="Письма">${ic('mail')}${m}</span>`:''}${l?`<span title="Ссылки">${ic('link')}${l}</span>`:''}${t.note?`<span title="Есть заметка">${ic('note')}</span>`:''}${c?`<span title="Комментарии">${ic('reply')}${c}</span>`:''}</span>`:''};
 const rowHtml=(t,v)=>{const g=v.k==='today'?t.next||t.gist:t.gist||t.next;return`<button class="chk" data-act="sel" role="checkbox" aria-checked="${sel.has(t.id)}" aria-label="Выбрать: ${esc(t.title)}"><i></i></button>
  <button class="st" data-act="done" title="Готово" aria-label="Закрыть: ${esc(t.title)}"><i style="--c:${nc(t.need)}"></i></button>
  <div class="nm">${renameId===t.id?`<input id="ren" data-f="title" value="${esc(t.title)}" aria-label="Название">`:`<button class="name" data-act="open"><span class="ell"><b>${esc(t.title)}</b>${ui.desc||v.k==='today'?'':numTag(t)}</span>${ui.desc||v.k==='today'?`<span class="l2">${numTag(t)}${v.project?'':`<span class="tag"><i class="sq" style="--c:${pcolor(t.project)}"></i>${esc(t.project)}</span>`}<span class="ell">${esc(g)}</span></span>`:''}</button>${tags(t,v)}${metaHtml(t)}
@@ -450,19 +460,20 @@ function drawClosed(B){
   B.innerHTML=l.map(t=>`<div class="per done" data-id="${esc(t.id)}"><span style="color:light-dark(#1c8a50,#5fd195);display:grid;place-items:center">${ic('do')}</span><button data-act="open">${numTag(t)}<b style="font-weight:500">${esc(t.title)}</b><br><span class="soft">Закрыта ${esc(fmt(t.closedAt).toLowerCase())}</span></button><textarea data-f="result" rows="1" placeholder="Чем закончилось" aria-label="Итог">${esc(t.result)}</textarea><span class="ln">${links(t)}</span><button class="btn" data-act="reopen">${ic('back')}Вернуть</button></div>`).join('')||'<div class="state"><h2>Пока пусто</h2><p>Сюда уходят закрытые задачи.</p></div>';
 }
 const outItem=(o,full)=>{
-  const t=topics.get(o.topic),ed=o.state==='draft',S=OST[o.state],what=o.act==='due'&&!ed?'Сменить срок на '+(okDate(o.due)?dm(o.due):'?'):DOES[o.act];
-  return`<div class="oi" data-out="${esc(o.id)}"><div class="oh"><a class="lk" href="${esc(/^https:/.test(o.u)?o.u:'')}" target="_blank" rel="noopener">${ic(o.sys)}${esc((o.sys==='feat'?'feat ':'')+o.key)}</a><b>${esc(what)}</b>${full?'':`<span class="pill" style="--c:${S[1]}">${ic(S[2])}${S[0]}</span>`}</div>
+  const t=topics.get(o.topic),ed=o.state==='draft',S=OST[o.state],what=o.act==='due'&&!ed?'Сменить срок на '+(okDate(o.due)?dm(o.due):'?'):does(o);
+  return`<div class="oi" data-out="${esc(o.id)}"><div class="oh">${/^https:/.test(o.u)?`<a class="lk" href="${esc(o.u)}" target="_blank" rel="noopener">`:'<span class="lk">'}${ic(SYS[o.sys][1])}${esc(outName(o))}${/^https:/.test(o.u)?'</a>':'</span>'}<b>${esc(what)}</b>${full?'':`<span class="pill" style="--c:${S[1]}">${ic(S[2])}${S[0]}</span>`}</div>
   ${full&&t?`<button class="ot" data-act="open" data-id="${esc(o.topic)}">${numTag(t)}${esc(t.title)}</button>`:''}
-  ${ed?`${o.act==='due'?`<div class="od"><label>Новый срок<input type="date" data-of="due" value="${esc(o.due)}"></label><label>Причина переноса<input data-of="text" value="${esc(o.text)}" placeholder="Её увидят в ${TR[o.sys].n}"></label></div>`:`<textarea data-of="text" rows="2" aria-label="Текст" placeholder="${o.act==='close'?'Комментарий к закрытию, можно оставить пустым':'Что написать. Это увидят коллеги'}">${esc(o.text)}</textarea>`}`:o.text?`<p>${esc(o.text)}</p>`:''}
+  ${o.sub?`<p class="soft">${esc(o.sub)}${o.md?', '+esc(fmt(o.md).toLowerCase()):''}</p>`:''}
+  ${ed?`${o.act==='due'?`<div class="od"><label>Новый срок<input type="date" data-of="due" value="${esc(o.due)}"></label><label>Причина переноса<input data-of="text" value="${esc(o.text)}" placeholder="Её увидят в feat"></label></div>`:`<textarea data-of="text" rows="2" aria-label="Текст" placeholder="${o.act==='close'?'Комментарий к закрытию, можно оставить пустым':'Что написать. Это увидят коллеги'}">${esc(o.text)}</textarea>`}`:o.text?`<p>${esc(o.text)}</p>`:''}
   ${o.res?`<p class="soft">${esc(o.res)}</p>`:''}
-  ${o.state==='done'?'':`<div class="ob">${ed?`<button class="btn on" data-act="outgo">${ic('send')}В очередь</button><button class="btn" data-act="outskip">Не нужно</button>`:`<button class="btn" data-act="outedit">${ic('pen')}Исправить</button><button class="btn" data-act="outskip">Убрать</button>`}</div>`}</div>`};
+  ${o.state==='done'?'':`<div class="ob">${ed?`${o.sys==='tg'?`<a class="btn on" data-act="outtg" href="${esc(TG.test(o.u)?o.u:'')}" target="_blank" rel="noopener">${ic('send')}Скопировать и открыть чат</a><button class="btn" data-act="outsent">${ic('do')}Отправил</button>`:`<button class="btn on" data-act="outgo">${ic('send')}${o.sys==='mail'?'В очередь на черновик':'В очередь'}</button>`}<button class="btn" data-act="outskip">Не нужно</button>`:`<button class="btn" data-act="outedit">${ic('pen')}Исправить</button><button class="btn" data-act="outskip">Убрать</button>`}</div>`}</div>`};
 // the block inside the card
 const outCard=t=>{const L=active(t),I=[...outs(['draft','fail','queued'],t.id),...outs(['done'],t.id).slice(0,3)];
-  return L.length||I.length?`<h2>Отразить в источниках</h2>${I.map(o=>outItem(o)).join('')}${L.map(l=>`<div class="oa"><span>${ic(tracker(l))}${esc((tracker(l)==='feat'?'feat ':'')+tkey(tracker(l),l))}</span>${Object.entries(tracker(l)==='feat'?{comment:'Комментарий',due:'Срок',close:'Закрыть'}:{comment:'Комментарий'}).map(([a,n])=>`<button class="btn" data-act="outnew" data-u="${esc(l.u)}" data-v="${a}">${n}</button>`).join('')}</div>`).join('')}`:''};
+  return L.length||I.length?`<h2>Отразить в источниках</h2>${I.map(o=>outItem(o)).join('')}${L.map(l=>`<div class="oa"><span>${ic(SYS[l.sys][1])}<span class="ell">${esc(outName(l))}</span></span>${Object.entries(l.sys==='feat'?{comment:'Комментарий',due:'Срок',close:'Закрыть'}:{comment:{jira:'Комментарий',tg:'Сообщение',mail:'Ответ на письмо'}[l.sys]}).map(([a,n])=>`<button class="btn" data-act="outnew" data-u="${esc(l.u)}" data-v="${a}">${n}</button>`).join('')}</div>`).join('')}`:''};
 function drawOut(B){
   if(B.querySelector('textarea:focus,input:focus'))return;
   const q=outs(['queued']).length;
-  B.innerHTML=`<div class="outs">${q?`<p class="say2">${ic('send')}<span>В очереди: ${q}. Напиши Claude «разнеси»: он проверит источники и выполнит всё, что в очереди.</span></p>`:''}${Object.entries(OST).map(([k,[n]])=>{const l=outs([k]).slice(0,k==='done'?30:999);return l.length?`<h2>${k==='draft'?'Проверь и отправь в очередь':n} <span class="soft">${l.length}</span></h2>${l.map(o=>outItem(o,1)).join('')}`:''}).join('')||'<div class="state"><h2>Отправлять нечего</h2><p>Закрой задачу, у которой есть связь с feat или Jira, или смени ей срок. Здесь появится ответное действие.</p></div>'}</div>`;
+  B.innerHTML=`<div class="outs">${q?`<p class="say2">${ic('send')}<span>В очереди: ${q}. Напиши Claude «разнеси»: он проверит источники и выполнит всё, что в очереди.</span></p>`:''}${Object.entries(OST).map(([k,[n]])=>{const l=outs([k]).slice(0,k==='done'?30:999);return l.length?`<h2>${k==='draft'?'Черновики':n} <span class="soft">${l.length}</span></h2>${l.map(o=>outItem(o,1)).join('')}`:''}).join('')||'<div class="state"><h2>Отправлять нечего</h2><p>Закрой задачу, которая связана с feat, Jira, чатом или письмом. Здесь появится ответ для источника.</p></div>'}</div>`;
 }
 function drawPeople(B){
   if(B.querySelector('input:focus'))return;
@@ -484,7 +495,7 @@ function cover(id,on){
   $('app').inert=any;if(any)$('bulk').hidden=true;else drawBulk();
   if(!any&&returnTo?.isConnected)returnTo.focus({preventScroll:true});
 }
-const links=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>/^https:\/\//.test(l.u||'')).map(l=>`<a class="lk" href="${esc(l.u)}" target="_blank" rel="noopener">${ic(tracker(l)||'link')}${esc(l.t)}${tracker(l)&&l.s?`<span class="soft">${esc(l.s)}</span>`:''}</a>`).join('');
+const links=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>/^https:\/\//.test(l.u||'')).map(l=>`<a class="lk" href="${esc(l.u)}" target="_blank" rel="noopener">${ic(tracker(l)||(TG.test(l.u)?'send':'link'))}${esc(l.t)}${tracker(l)&&l.s?`<span class="soft">${esc(l.s)}</span>`:''}</a>`).join('');
 const area=(k,l,t,ph,c='')=>`<label class="ed ${c}" for="d-${k}">${l}<textarea id="d-${k}" data-f="${k}" rows="1" placeholder="${ph||''}">${esc(t[k])}</textarea></label>`;
 function drawTask(force){
   const t=topics.get(openId),E=$('tbox');
@@ -502,7 +513,7 @@ function drawTask(force){
   ${facts.length?`<h2>Что известно</h2><dl class="facts">${facts.map(([k,x])=>`<dt>${k}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`:''}
   <h2>Письма и ссылки</h2>${(t.mails||[]).map((m,i)=>`<div class="mail"><i>${ic('mail')}</i><span>${esc(m.s)}<br><span class="soft">${esc(m.w)}, ${esc(fmt(m.d).toLowerCase())}</span></span><button class="btn" data-act="mail" data-v="${i}">Найти в Outlook</button></div>`).join('')}
   <div class="ln" style="margin:10px 0">${links(t)}</div><input id="d-link" placeholder="Вставь ссылку на письмо, задачу или файл и нажми Enter" aria-label="Добавить ссылку"></div>
-  <aside id="act"><h2>История и комментарии</h2><div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer>${active(t).length?`<div class="to"><span class="soft">Отправить и в:</span>${active(t).map(l=>`<button class="btn" data-act="comto" data-v="${esc(l.u)}" aria-pressed="${comTo.has(l.u)}">${ic(tracker(l))}${esc(tkey(tracker(l),l))}</button>`).join('')}</div>`:''}<input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer></aside>`;
+  <aside id="act"><h2>История и комментарии</h2><div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer>${active(t).length?`<div class="to"><span class="soft">Отправить и в:</span>${active(t).map(l=>`<button class="btn" data-act="comto" data-v="${esc(l.u)}" aria-pressed="${comTo.has(l.u)}">${ic(SYS[l.sys][1])}${esc(l.key)}</button>`).join('')}</div>`:''}<input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer></aside>`;
   if(com)$('d-com').value=com;
   $('tmain').scrollTop=y;$('log').scrollTop=1e6;
   if(fid)E.querySelector(`[data-pick=${fid}]`)?.focus();
@@ -611,11 +622,14 @@ const outDraw=()=>{document.activeElement?.closest?.('.oi')&&document.activeElem
 const ACT={
   open:id=>openTask(id),go:(_,b)=>b.dataset.v&&openTask(b.dataset.v),hide:closeTask,
   copynum:id=>{const n=num(topics.get(id));(navigator.clipboard?.writeText(n)||Promise.reject()).then(()=>toast('Скопировано: '+n,1),()=>toast('Номер задачи: '+n,1))},
-  outnew:(_,b)=>{const t=topics.get(openId),l=t.links.find(l=>l.u===b.dataset.u),[i]=propose(t,l,b.dataset.v,b.dataset.v==='due'?{due:t.due||''}:{});render();drawTask(true);$('tbox').querySelector(`[data-out="${i}"] [data-of]`)?.focus()},
+  outnew:(_,b)=>{const t=topics.get(openId),l=active(t).find(l=>l.u===b.dataset.u),[i]=propose(t,l,b.dataset.v,b.dataset.v==='due'?{due:t.due||''}:{});render();drawTask(true);$('tbox').querySelector(`[data-out="${i}"] [data-of]`)?.focus()},
   outgo:(_,b)=>{const E=b.closest('.oi'),id=E.dataset.out,o={...out.get(id)};E.querySelectorAll('[data-of]').forEach(f=>o[f.dataset.of]=f.value.trim());
-    const no=o.act==='comment'&&!o.text?'Напиши текст комментария':o.act==='due'&&!okDate(o.due)?'Выбери новый срок':o.act==='due'&&o.sys==='feat'&&!o.text?'Для feat нужна причина переноса':'';
+    const no=o.act==='comment'&&!o.text?'Напиши текст':o.act==='due'&&!okDate(o.due)?'Выбери новый срок':o.act==='due'&&o.sys==='feat'&&!o.text?'Для feat нужна причина переноса':'';
     if(no){toast(no,1);return[...E.querySelectorAll('[data-of]')].find(f=>!f.value.trim())?.focus()}
     putOut(id,{text:o.text,due:o.due||'',state:'queued',res:''});outDraw();toast('В очереди. Напиши Claude «разнеси»',1)},
+  outtg:(_,b,e)=>{const E=b.closest('.oi'),f=E.querySelector('[data-of=text]'),x=f.value.trim();if(!x){e.preventDefault();toast('Напиши текст',1);return f.focus()}
+    putOut(E.dataset.out,{text:x});(navigator.clipboard?.writeText(x)||Promise.reject()).then(()=>toast('Текст скопирован. Вставь его в чат и отправь',1),()=>toast('Скопировать не вышло, выдели текст вручную',1))},
+  outsent:(_,b)=>{const E=b.closest('.oi');putOut(E.dataset.out,{text:E.querySelector('[data-of=text]').value.trim(),state:'done',res:'Отправлено тобой, '+dm(today())});outDraw()},
   outedit:(_,b)=>{putOut(b.closest('.oi').dataset.out,{state:'draft'});outDraw()},outskip:(_,b)=>{putOut(b.closest('.oi').dataset.out,{state:'skip'});outDraw()},
   comto:(_,b)=>{const u=b.dataset.v;comTo.has(u)?comTo.delete(u):comTo.add(u);b.setAttribute('aria-pressed',comTo.has(u));$('d-com').focus()},
   done:id=>finish([id]),reopen:id=>change(id,{open:true,closedAt:''},'Задача снова в работе'),keep:id=>change(id,{tidy:''},'Задача остаётся в своде'),
@@ -682,7 +696,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'&&x.id==='ren'){x.blur()}
   else if(e.key==='Escape'&&x.id==='ren'){x.value=topics.get(renameId).title;x.blur()}
   else if(e.key==='Enter'&&x.id==='d-com'&&v){const t=topics.get(openId);x.value='';x.blur();change(openId,{log:[...(t.log||[]),{at:today(),text:v,say:true}]},comTo.size?'Комментарий добавлен и стоит в «Исходящих»':'Комментарий добавлен');
-    const sent=active(t).filter(l=>comTo.has(l.u)).map(l=>propose(t,l,'comment',{text:v},'queued'));if(sent.length)history.at(-1).outs.push(...sent);comTo.clear();render();setTimeout(()=>$('d-com')?.focus(),60)}
+    const sent=active(t).filter(l=>comTo.has(l.u)).map(l=>propose(t,l,'comment',{text:v},l.sys==='tg'?'draft':'queued'));if(sent.length)history.at(-1).outs.push(...sent);comTo.clear();render();setTimeout(()=>$('d-com')?.focus(),60)}
   else if(e.key==='Enter'&&x.id==='d-link'&&v){
     if(!/^https:\/\//.test(v))return toast('Ссылка должна начинаться с https://',1);
     const j=/browse\/([\w-]+)/.exec(v)?.[1],f=/tasks\/(\d+)/.exec(v)?.[1],t=j||(f?'feat #'+f:/\/owa\//.test(v)?'Письмо в Outlook':'Ссылка');

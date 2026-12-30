@@ -124,8 +124,8 @@ main{background:var(--bg);border:1px solid var(--line);border-width:1px 0 0 1px;
 .say2{display:flex;gap:10px;align-items:center;background:var(--tint);color:var(--tink);border-radius:10px;padding:11px 14px}.say2 svg{flex:none}
 .oi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:grid;gap:8px}
 .oh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.oh b{font-weight:600}.oh .pill{margin-left:auto}
-.ot{text-align:left;color:var(--soft)}.ot:hover{color:var(--acc)}.ob,.oa{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.oa{margin:8px 0}.oa>span{display:flex;gap:6px;align-items:center;min-width:128px;color:var(--soft);font-weight:500}
+.ot{text-align:left;color:var(--soft)}.ot:hover{color:var(--acc)}a.btn{text-decoration:none}.ob a.btn{color:var(--tink)}.ob,.oa{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.oa{margin:8px 0}.oa>span{display:flex;gap:6px;align-items:center;width:190px;color:var(--soft);font-weight:500}
 .od{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px}.od label{display:grid;gap:4px;font-size:13px;color:var(--soft)}
 #act .to{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-bottom:8px}#act .to .btn{min-height:28px;padding:3px 9px}#act .to [aria-pressed=true]{background:var(--tint);border-color:var(--acc);color:var(--tink)}
 @media(hover:hover){.card .none,.row .none{opacity:0}.card:hover .none,.row:hover .none,.card:focus-within .none,.row:focus-within .none{opacity:1}}
