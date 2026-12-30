@@ -199,6 +199,7 @@ function view(){
   if(V[h])return{k:h,name:V[h][0],icon:V[h][1],f:V[h][2],task:true,tidy:h==='tidy'};
   if(h==='out')return{k:h,name:'Исходящие',icon:'send'};
   if(h==='log')return{k:h,name:'Лог событий',icon:'clock'};
+  if(h==='chat')return{k:h,name:'Чат с Claude',icon:'reply'};
   if(h==='closed')return{k:h,name:'Закрыто',icon:'done'};
   if(h==='people')return{k:h,name:'Люди',icon:'people'};
   const m=/^p-(\d+)$/.exec(h),p=m&&projects()[m[1]-1];
@@ -206,7 +207,7 @@ function view(){
 }
 function drawNav(v){
   const L=live(),cur=k=>v.k===k?' aria-current="page"':'';
-  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['out','Исходящие','send'],['log','Лог','clock'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}${k==='out'&&outOpen()?`<b class="cnt">${outOpen()}</b>`:''}</a>`).join('');
+  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['chat','Чат','reply'],['out','Исходящие','send'],['log','Лог','clock'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}${(c=>c?`<b class="cnt">${c}</b>`:'')(k==='out'?outOpen():k==='chat'?fresh().length:0)}</a>`).join('');
   $('side').innerHTML='<h2>Задачи</h2>'+Object.entries(V).map(([k,[n,i,f]])=>`<a href="#${k}"${cur(k)}>${ic(i)}<b class="ell" style="font-weight:inherit">${n}</b><span>${L.filter(f).length}</span></a>`).join('')
     +'<h2>Проекты</h2>'+projects().map((p,i)=>`<a href="#p-${i+1}"${cur('p-'+(i+1))}>${pi(p)}<b class="ell" style="font-weight:inherit" title="${esc(p)}">${esc(p)}</b><span>${L.filter(t=>t.project===p).length}</span></a>`).join('');
   $('me').innerHTML=myId()?av(myId()):'';
@@ -267,6 +268,7 @@ function render(force){
   if(v.k==='people')return drawPeople(B);
   if(v.k==='closed')return drawClosed(B);
   if(v.k==='log')return drawLog(B);
+  if(v.k==='chat')return drawChat(B);
   if(v.k==='out')return drawOut(B);
   const l=v.task?filtered(v):live();
   if(v.task&&ui.mode==='cal'){order1=l.map(t=>t.id);return drawCal(B,l)}
@@ -375,6 +377,46 @@ function drawLog(B){
     h+=`<div class="ev1"><time class="soft">${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</time><span class="src" style="--c:${S[2]}" title="${S[0]}">${ic(S[1])}</span><div>${t?`<button data-act="open" data-id="${esc(t.id)}"><b>${esc(t.title)}</b> <span class="soft">P-${e.n}</span></button>`:''}<p>${wh(e)?`<span class="soft">${esc(wh(e))}:</span> `:''}${esc(logText(e.x))}</p></div></div>`}
   B.innerHTML=`<div class="log">${h||'<div class="state"><h2>Ничего не нашлось</h2><p>Измени поиск или источник.</p></div>'}${L.length>LG.max||LG.more?`<button class="btn" data-act="logmore">Показать раньше</button>`:''}</div>`;
 }
+/* chat with Claude: messages about a task (n is its number) and general ones */
+let CH=[],aiTab=false;const seen=new Set(get('pult.seen')||[]);
+const chOf=n=>CH.filter(m=>m.n===n),fresh=()=>CH.filter(m=>m.c&&!seen.has(m.id));
+const rich=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/https:\/\/[^\s<]*[^\s<.,;:!?)»]/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>60?u.slice(0,57)+'...':u}</a>`).replace(/(^|[\s(«>])P-(\d+)/g,'$1<a href="#$2">P-$2</a>');
+const talk=(L,full)=>{
+  const done=new Set(CH.flatMap(m=>m.re||[])),by=new Map(all().map(t=>[t.num,t]));let day='',h='';
+  for(const m of L){const d=new Date(m.at),x=iso(d),t=full&&by.get(m.n);
+    if(x!==day){day=x;h+=`<p class="dayl">${fmt(x)}</p>`}
+    h+=`<div class="msg ${m.c?'':'me'}">${t?`<button class="ot" data-act="ask" data-id="${esc(t.id)}">${numTag(t)}${esc(t.title)}</button>`:''}<div class="x">${rich(m.x)}</div><time>${m.c?'Claude, ':''}${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}${m.c||done.has(m.id)?'':m.wait?', сохраняю':', ждёт ответа'}</time></div>`}
+  return h;
+};
+function putTalk(E,h){if(E.src===h)return;const end=E.scrollHeight-E.scrollTop-E.clientHeight<60||E.src===undefined;E.src=h;E.innerHTML=h;if(end)E.scrollTop=1e6}
+function drawChat(B){
+  if(!$('c-in'))B.innerHTML=`<div class="chat"><div id="c-list" role="log" aria-label="Переписка"></div><div class="ask"><textarea id="c-in" rows="1" placeholder="Написать Claude" aria-label="Сообщение для Claude"></textarea><button class="btn main" data-act="aisend" data-v="c-in">${ic('send')}Отправить</button></div><p class="soft">«Разнеси» и отправку коллегам подтверждай в проекте Claude, не здесь.</p></div>`;
+  putTalk($('c-list'),talk(CH,1)||'<div class="state"><h2>Сообщений пока нет</h2><p>Спроси о любой задаче. Чтобы было понятно, о какой речь, пиши из её карточки.</p></div>');look();
+}
+// the same chat inside the card, only this task
+function drawAi(){const t=topics.get(openId);if(!t||!aiTab||!$('ai'))return;putTalk($('ai'),talk(chOf(t.num))||'<p class="soft">Спроси или поручи что-нибудь по этой задаче. Claude видит карточку и ответит здесь.</p>');look()}
+function look(){ // replies on the screen count as read
+  if(document.hidden)return;const any=OV.some(o=>!$(o).hidden),n=topics.get(openId)?.num;
+  const L=fresh().filter(m=>openId?aiTab&&m.n===n:!any&&view().k==='chat');if(!L.length)return title();
+  L.forEach(m=>seen.add(m.id));try{localStorage.setItem('pult.seen',JSON.stringify([...seen].slice(-1000)))}catch{}
+  drawNav(view());title();
+}
+const title=()=>{const n=fresh().length;document.title=(n?`(${n}) `:'')+'Pult eCom'};
+let known=null;
+function chatNews(){
+  CH=db.chat.list();if(!loaded)return;
+  const L=fresh(),news=known&&L.filter(m=>!known.has(m.id));known=new Set(CH.map(m=>m.id));
+  if(view().k==='chat')drawChat($('body'));drawAi();drawNav(view());aiMark();title();
+  if(news?.some(m=>!seen.has(m.id)))toast('Claude ответил'+(news.at(-1).n?' по P-'+news.at(-1).n:'')+'. Смотри «Чат»',1);
+}
+function aiMark(){const b=$('ai-n'),t=topics.get(openId);if(b&&t){const n=fresh().filter(m=>m.n===t.num).length;b.hidden=!n;b.textContent=n}}
+async function askClaude(x){
+  const v=x.value.trim();if(!v)return x.focus();if(v.length>4000)return toast('Слишком длинно, оставь до 4000 знаков',1);
+  const n=x.id==='d-ai'?topics.get(openId)?.num||0:0,p=db.chat.say(n,v);x.value='';chatNews();
+  const E=$(x.id==='d-ai'?'ai':'c-list');if(E)E.scrollTop=1e6;
+  try{await p}catch{if(!x.value)x.value=v;toast('Сообщение не сохранилось, попробуй ещё раз',1)}
+  chatNews();
+}
 function drawPeople(B){
   if(B.querySelector('input:focus'))return;
   const n={};live().forEach(t=>who(t).forEach(i=>n[i]=(n[i]||0)+1));
@@ -401,7 +443,7 @@ function drawTask(force){
   const t=topics.get(openId),E=$('tbox');
   if(!t){if(openId){openId=null;cover('task',false)}return}
   if(!$('task').hidden&&!force&&(down||E.contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName))){E.stale=true;return}
-  E.stale=false;const same=E.dataset.id===openId,com=same&&$('d-com')?.value,y=same?$('tmain')?.scrollTop||0:0,fid=same&&E.contains(document.activeElement)?document.activeElement.dataset.pick:null;E.dataset.id=openId;
+  E.stale=false;const same=E.dataset.id===openId,com=same&&$('d-com')?.value,ask=same&&$('d-ai')?.value,y=same?$('tmain')?.scrollTop||0:0,fid=same&&E.contains(document.activeElement)?document.activeElement.dataset.pick:null;E.dataset.id=openId;
   const i=order1.indexOf(openId),off=t.open===false;
   const facts=[['Что сейчас',t.now],['Изменилось',t.chg],['Статус в источнике',t.status],['Исполнитель',t.asg],['Последнее движение',fmt(t.last)],['Источник',t.src]].filter(x=>x[1]);
   const F=(i,n,k)=>`<div><span>${ic(i)}${n}</span>${k}</div>`;
@@ -413,12 +455,12 @@ function drawTask(force){
   ${facts.length?`<h2>Что известно</h2><dl class="facts">${facts.map(([k,x])=>`<dt>${k}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`:''}
   <h2>Письма и ссылки</h2>${(t.mails||[]).map((m,i)=>`<div class="mail"><i>${ic('mail')}</i><span>${esc(m.s)}<br><span class="soft">${esc(m.w)}, ${esc(fmt(m.d).toLowerCase())}</span></span><button class="btn" data-act="mail" data-v="${i}">Найти в Outlook</button></div>`).join('')}
   <div class="ln" style="margin:10px 0">${links(t)}</div><input id="d-link" placeholder="Вставь ссылку на письмо, задачу или файл и нажми Enter" aria-label="Добавить ссылку"></div>
-  <aside id="act"><h2>История и комментарии</h2><div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer>${active(t).length?`<div class="to"><span class="soft">Отправить и в:</span>${active(t).map(l=>`<button class="btn" data-act="comto" data-v="${esc(l.u)}" aria-pressed="${comTo.has(l.u)}">${ic(SYS[l.sys][1])}${esc(l.key)}</button>`).join('')}</div>`:''}<input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer></aside>`;
-  if(com)$('d-com').value=com;
-  $('tmain').scrollTop=y;$('log').scrollTop=1e6;
+  <aside id="act"><div class="seg" role="group" aria-label="История или чат"><button data-act="aside" data-v="" aria-pressed="${!aiTab}">История</button><button data-act="aside" data-v="1" aria-pressed="${aiTab}">Claude<b class="cnt" id="ai-n" hidden></b></button></div>${aiTab?`<div id="ai" role="log" aria-label="Чат по задаче"></div><footer class="ask"><textarea id="d-ai" rows="1" placeholder="Написать Claude" aria-label="Сообщение для Claude"></textarea><button class="btn main" data-act="aisend" data-v="d-ai" aria-label="Отправить" title="Отправить (Enter)">${ic('send')}</button></footer>`:`<div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer>${active(t).length?`<div class="to"><span class="soft">Отправить и в:</span>${active(t).map(l=>`<button class="btn" data-act="comto" data-v="${esc(l.u)}" aria-pressed="${comTo.has(l.u)}">${ic(SYS[l.sys][1])}${esc(l.key)}</button>`).join('')}</div>`:''}<input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer>`}</aside>`;
+  if(com&&$('d-com'))$('d-com').value=com;if(ask&&$('d-ai'))$('d-ai').value=ask;
+  $('tmain').scrollTop=y;if($('log'))$('log').scrollTop=1e6;aiMark();drawAi();
   if(fid)E.querySelector(`[data-pick=${fid}]`)?.focus();
 }
-function openTask(id){document.activeElement?.closest?.('#tbox')&&document.activeElement.blur();if(openId!==id)comTo.clear();openId=id;cover('pal',false);cover('task',true);drawTask(true);if(!$('tbox').contains(document.activeElement)){$('tbox').tabIndex=-1;$('tbox').focus({preventScroll:true})}}
+function openTask(id){document.activeElement?.closest?.('#tbox')&&document.activeElement.blur();if(openId!==id){comTo.clear();aiTab=fresh().some(m=>m.n===topics.get(id)?.num)}openId=id;cover('pal',false);cover('task',true);drawTask(true);if(!$('tbox').contains(document.activeElement)){$('tbox').tabIndex=-1;$('tbox').focus({preventScroll:true})}}
 function closeTask(){if($('tbox').contains(document.activeElement))document.activeElement.blur();openId=null;cover('task',false);render()}
 function openMake(set){
   if(!loaded)return warn('Данные ещё не загрузились, подожди немного.');
@@ -439,7 +481,7 @@ const closeMake=()=>{draft=null;$('mbox').innerHTML='';cover('make',false)};
 let pi2=0;
 function drawPal(){
   const q=words($('pq2').value),hit=s=>q.every(w=>s.toLowerCase().includes(w)),isNum=t=>q.length===1&&q[0].replace(/^p-/,'').trim()===String(t.num);
-  const cmd=[['Новая задача','plus','make','N'],...[['today','Сегодня','home'],...Object.entries(V).map(([k,x])=>[k,x[0],x[1]]),['out','Исходящие','send'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i])=>['Открыть: '+n,i,'nav','',k])].filter(c=>hit(c[0]));
+  const cmd=[['Новая задача','plus','make','N'],...[['today','Сегодня','home'],...Object.entries(V).map(([k,x])=>[k,x[0],x[1]]),['chat','Чат с Claude','reply'],['out','Исходящие','send'],['log','Лог событий','clock'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i])=>['Открыть: '+n,i,'nav','',k])].filter(c=>hit(c[0]));
   const L=(q.length?all().filter(t=>(h=>q.every(w=>h.includes(w)))(hay(t))).sort((a,b)=>isNum(b)-isNum(a)||(b.open!==false)-(a.open!==false)||hit(b.title)-hit(a.title)||smart(a,b)):pickToday()).slice(0,q.length?12:5);
   const S=[[q.length?'Задачи':'На сегодня',L.map(t=>`<button class="it" data-act="open" data-id="${esc(t.id)}"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${numTag(t)}${esc(t.title)}</span><em>${t.open===false?'Закрыта':esc(t.need)}</em></button>`)],
    ['Проекты',q.length?projects().map((p,i)=>[p,i]).filter(x=>hit(x[0])).map(([p,i])=>`<button class="it" data-act="nav" data-v="p-${i+1}">${pi(p)}${esc(p)}</button>`):[]],
@@ -521,6 +563,7 @@ function more(id,anchor){
 /* actions */
 const outDraw=()=>{document.activeElement?.closest?.('.oi')&&document.activeElement.blur();render(true);if(openId)drawTask(true)};
 const ACT={
+  aside:(_,b)=>{aiTab=!!b.dataset.v;drawTask(true);$(aiTab?'d-ai':'d-com')?.focus()},aisend:(_,b)=>askClaude($(b.dataset.v)),ask:id=>{openTask(id);aiTab=true;drawTask(true);$('d-ai').focus()},
   open:id=>openTask(id),go:(_,b)=>b.dataset.v&&openTask(b.dataset.v),hide:closeTask,
   copynum:id=>{const n=num(topics.get(id));(navigator.clipboard?.writeText(n)||Promise.reject()).then(()=>toast('Скопировано: '+n,1),()=>toast('Номер задачи: '+n,1))},
   outnew:(_,b)=>{const t=topics.get(openId),l=active(t).find(l=>l.u===b.dataset.u),[i]=propose(t,l,b.dataset.v,b.dataset.v==='due'?{due:t.due||''}:{});render();drawTask(true);$('tbox').querySelector(`[data-out="${i}"] [data-of]`)?.focus()},
@@ -599,6 +642,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&x.id==='ren'){x.value=topics.get(renameId).title;x.blur()}
   else if(e.key==='Enter'&&x.id==='d-com'&&v){const t=topics.get(openId);x.value='';x.blur();change(openId,{log:[...(t.log||[]),{at:today(),text:v,say:true}]},comTo.size?'Комментарий добавлен и стоит в «Исходящих»':'Комментарий добавлен');
     const sent=active(t).filter(l=>comTo.has(l.u)).map(l=>propose(t,l,'comment',{text:v},l.sys==='tg'?'draft':'queued'));if(sent.length)history.at(-1).outs.push(...sent);comTo.clear();render();setTimeout(()=>$('d-com')?.focus(),60)}
+  else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&(x.id==='d-ai'||x.id==='c-in')){e.preventDefault();askClaude(x)}
   else if(e.key==='Enter'&&x.id==='d-link'&&v){
     if(!/^https:\/\//.test(v))return toast('Ссылка должна начинаться с https://',1);
     const j=/browse\/([\w-]+)/.exec(v)?.[1],f=/tasks\/(\d+)/.exec(v)?.[1],t=j||(f?'feat #'+f:/\/owa\//.test(v)?'Письмо в Outlook':'Ссылка');
@@ -629,6 +673,7 @@ document.addEventListener('drop',e=>{const c=e.target.closest?.('.col,.day');if(
   const s=boards[c.dataset.col][2].set;if(!s)return;const[k,v]=Object.entries(s)[0];k==='who'?setWho([id],v):setField([id],k,v)});
 document.addEventListener('dragend',()=>{drag=null;unmark();document.querySelectorAll('.drag').forEach(x=>x.classList.remove('drag'))});
 $('undo').addEventListener('click',undo);
+document.addEventListener('visibilitychange',()=>{if(loaded)look()});
 let day=today();setInterval(()=>{if(day!==today()){day=today();render()}},60000);
 
 /* data */
@@ -645,7 +690,7 @@ async function start(kept){
     if(!s.metadata.fromCache){clearTimeout(slow);if(!$('warn').textContent.startsWith('Последняя'))warn('')}
     else if(!s.docs.length)return;
     topics=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));
-    const first=!loaded;loaded=true;redraw();if(first)byHash();
+    const first=!loaded;loaded=true;redraw();if(first){db.chat.watch(chatNews);byHash()}
     if(first&&kept){if(kept.row&&topics.has(kept.row[0]))change(kept.row[0],{[kept.row[1]]:kept.row[2]});if(kept.open&&topics.has(kept.open))openTask(kept.open);if(kept.draft){openMake(kept.draft);drawMake()}}
   },fail);
 }
