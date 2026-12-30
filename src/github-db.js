@@ -57,6 +57,7 @@
       try {
         if (!saving && (await read())) { loaded = true; fire(); }
         note('');
+        await pullChat();
       } catch (e) {
         if (e.code === 'auth') login('Токен не подошёл или его срок истёк. Создай новый и вставь сюда.');
         else note(e.code === 'denied' ? 'GitHub временно не принимает запросы. Правки сейчас могут не сохраниться.' : 'Нет связи с базой. Правки сейчас не сохранятся.');
@@ -101,6 +102,41 @@
     return { events: events.concat(tail), more };
   }
 
+  // Chat with Claude. The site writes only chat/in.json and Claude only chat/out.json, so their saves never collide.
+  const chat = { in: { list: [], etag: null, sha: null }, out: { list: [], etag: null, sha: null } };
+  let chatTold = () => {};
+  const join = (a, b) => [...new Map([...a, ...b].map((m) => [m.id, m])).values()].sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+  async function readChat(k, force) {
+    const c = chat[k];
+    let r;
+    try { r = await call('GET', null, c.etag && !force ? { 'if-none-match': c.etag } : {}, API + `contents/chat/${k}.json`); } catch (e) { if (e.code === 'missing') return false; throw e; }
+    if (r.status === 304) return false;
+    const j = await r.json(), list = JSON.parse(decode(j.content)).messages;
+    if (!list) return false;
+    const had = c.list.length;
+    c.sha = j.sha; c.etag = r.headers.get('etag');
+    c.list = join(c.list, list); // messages are only ever added, so a late answer from GitHub cannot lose one
+    return c.list.length !== had;
+  }
+  async function pullChat() { // a fault here must not look like lost tasks
+    try { if ((await Promise.all([readChat('out'), readChat('in')])).some(Boolean)) chatTold(); } catch {}
+  }
+  async function say(n, x) {
+    const c = chat.in, m = { id: 'm-' + crypto.randomUUID().slice(0, 8), at: new Date().toISOString(), n, x };
+    c.list.push({ ...m, wait: true });
+    try {
+      for (let i = 0; ; i++) {
+        try {
+          if (i || !c.sha) { await sleep(300 * i); await readChat('in', true); }
+          const list = join(c.list.filter((y) => !y.wait), [m]);
+          const j = await (await call('PUT', { message: 'chat', content: encode('{"messages":[\n' + list.map((y) => JSON.stringify(y)).join(',\n') + '\n]}\n'), ...(c.sha && { sha: c.sha }) }, {}, API + 'contents/chat/in.json')).json();
+          c.sha = j.content.sha; c.etag = null; c.list = join(c.list, [m]);
+          return;
+        } catch (e) { if (e.code !== 'conflict' || i > 5) throw e; }
+      }
+    } catch (e) { c.list = c.list.filter((y) => y.id !== m.id); throw e; }
+  }
+
   // Edits made close together go into one commit; one save runs at a time.
   async function flush() {
     if (saving || !pending.length) return;
@@ -136,6 +172,7 @@
   const doc = (col, id) => ({ id, update: (d) => send(col, id, d), set: (d) => send(col, id, d), onSnapshot: (cb) => { watch.push({ col, id, cb }); if (loaded) cb(snap(col, id)); } });
   const db = {
     log, version: () => sha,
+    chat: { say, list: () => join(chat.in.list, chat.out.list.map((m) => ({ ...m, c: true }))), watch: (cb) => { chatTold = cb; cb(); } },
     doc: (path) => doc(...path.split('/')),
     collection: (col) => ({ doc: () => doc(col, crypto.randomUUID()), limit: () => ({ onSnapshot: (cb) => { watch.push({ col, cb }); if (loaded) cb(snap(col)); } }) }),
   };

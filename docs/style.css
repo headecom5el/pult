@@ -202,6 +202,13 @@ label.ed{display:grid;gap:5px;margin-top:14px;font-weight:600}label.ed textarea{
 #toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:light-dark(#22212b,#3a3a46);color:#fff;padding:7px 8px 7px 16px;min-height:44px;border-radius:11px;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 32px);z-index:9;box-shadow:0 14px 44px #0006}
 #toast button{font-weight:600;color:#c9bcff;padding:6px 10px;border-radius:7px}#toast button:hover{background:#ffffff1f}
 #warn{background:var(--red);color:var(--on);padding:8px 20px}
+.chat{max-width:760px;height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto auto;padding-bottom:14px;gap:8px}#body:has(.chat){padding-bottom:0;overflow:hidden}
+#c-list,#ai{overflow-y:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}#c-list{padding:14px 4px 8px 0}#ai{padding:4px 14px}
+.msg{max-width:85%;align-self:flex-start}.msg .x{width:fit-content;max-width:100%;background:var(--soft-bg);border:1px solid var(--line);border-radius:4px 12px 12px;padding:9px 12px;white-space:pre-wrap;overflow-wrap:anywhere}.msg time{font-size:13px;color:var(--soft);display:block;margin-top:3px}
+#ai .msg{max-width:92%}#ai .msg .x{width:fit-content;max-width:100%;background:var(--bg)}.msg.me{align-self:flex-end}.msg.me .x,#ai .msg.me .x{background:var(--tint);color:var(--tink);border-color:transparent;border-radius:12px 4px 12px 12px}.msg.me time{text-align:right}.msg.me .x{margin-left:auto}
+.msg .ot{margin-bottom:4px;max-width:100%;text-align:left}.dayl{align-self:center;font-size:13px;color:var(--soft)}
+.ask{display:flex;gap:8px;align-items:flex-end}.ask textarea{max-height:180px;overflow-y:auto}.ask .btn{flex:none}
+#act>.seg{margin:10px 14px 8px;justify-self:start}#act>.seg .cnt{position:static;display:inline-block;margin-left:6px}#act>.seg .cnt[hidden]{display:none}
 @media(max-width:1560px){.home{grid-template-columns:minmax(0,1fr)}#aside{grid-template-columns:1fr 1fr}}
 @media(max-width:1120px){.row .jk span{display:none}#app{grid-template-columns:68px 200px minmax(0,1fr)}#top{grid-template-columns:268px minmax(0,1fr) auto}.row,.cols{grid-template-columns:22px 28px minmax(0,1fr) 74px 94px 118px 44px}.row [data-pick=pr]>span:not(.none){display:none}.need .row,.need .cols{grid-template-columns:22px 28px minmax(0,1fr) 46px 74px 94px 118px 44px}.row .pill{font-size:0;gap:0;padding:6px}}
 @media(max-width:900px){
@@ -214,7 +221,7 @@ label.ed{display:grid;gap:5px;margin-top:14px;font-weight:600}label.ed textarea{
 #tiles{grid-template-columns:1fr 1fr}#aside{grid-template-columns:minmax(0,1fr)}
 .cols{display:none}.row,.need .row{display:flex;flex-wrap:wrap;padding:6px 0}.row .chk{display:none}.nm{width:calc(100% - 36px)}.row .pick{width:auto}.row .pick:nth-of-type(3){margin-left:28px}.row:hover .acts{display:none}.row .pill{font-size:13px;gap:6px;padding:5px 9px 5px 7px}
 .row .name .ell{white-space:normal}.l2{flex-wrap:wrap}
-.ov{padding:0}#tbox{height:100%;border-radius:0;grid-template:48px auto auto/minmax(0,1fr);overflow-y:auto;align-content:start}#tmain{overflow:visible;padding:14px 16px 20px}#act{border:0;border-top:1px solid var(--line)}#log{max-height:none}
+.ov{padding:0}#tbox{height:100%;border-radius:0;grid-template:48px auto auto/minmax(0,1fr);overflow-y:auto;align-content:start}#tmain{overflow:visible;padding:14px 16px 20px}#act{border:0;border-top:1px solid var(--line)}#log{max-height:none}#ai{max-height:60vh}
 .fld{grid-template-columns:minmax(0,1fr)}.per,.per.done{grid-template-columns:36px minmax(0,1fr) auto}.per>:nth-child(3),.per>:nth-child(4){grid-column:2/-1}
 #pal,#make{padding:12px}}
 @media(max-width:480px){.dates{grid-template-columns:252px}.btn,.pick,#tabs button{min-height:42px}.facts{grid-template-columns:minmax(0,1fr);gap:0}.facts dd{margin-bottom:9px}#sync{display:none}}
