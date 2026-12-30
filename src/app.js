@@ -5,6 +5,7 @@ const ICON={home:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1
 jira:'<path d="M12 3l9 9-9 9-9-9z"/><path d="M12 9l3 3-3 3-3-3z"/>',
 feat:'<rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M8.500 12.300l2.400 2.400 4.600-5"/>',
 list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',board:'<rect x="4" y="4" width="6" height="16" rx="1.500"/><rect x="14" y="4" width="6" height="10" rx="1.500"/>',cal:'<rect x="3.500" y="5" width="17" height="15" rx="2.500"/><path d="M3.500 10h17M8 3v4M16 3v4"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.8-4 3.500-6 7.500-6s6.700 2 7.500 6"/>',fire:'<path d="M12 3c1 4 5.500 5.500 5.500 11a5.500 5.500 0 0 1-11 0c0-2 1-3.500 2-4.500.500 1.500 1.500 2 2 2C10 8 11 5.500 12 3z"/>',clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',bolt:'<path d="M13 3L5 13.500h6L10 21l8-10.500h-6z"/>',broom:'<path d="M4 6h16M7 12h10M10 18h4"/>',
+send:'<path d="M20.500 3.500L3.500 10.500l6.500 3 3 6.500z"/><path d="M20.500 3.500L10 13.500"/>',
 reply:'<path d="M20 12a8 8 0 0 1-11.500 7.200L4 20.500l1.300-4.300A8 8 0 1 1 20 12z"/>',decide:'<path d="M12 21v-8M12 13L5 6M12 13l7-7M5 11V6h5M14 6h5v5"/>',do:'<path d="M5 13l4 4L19 7"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',dots:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',car:'<path d="M7 10l5 5 5-5"/>',pen:'<path d="M4 20l1-4L16.500 4.500l3 3L8 19z"/>',next:'<path d="M5 12h13M13 7l5 5-5 5"/>',mail:'<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M4 7.500l8 6 8-6"/>',link:'<path d="M10 14a4 4 0 0 0 6 .400l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.400l-3 3a4 4 0 0 0 5.700 5.700L12 17"/>',note:'<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.500 9h7M8.500 13h3"/>',flag:'<path d="M5 21V4M5 4.500h13l-3 4.500 3 4.500H5"/>',group:'<rect x="4" y="4" width="16" height="6" rx="1.500"/><rect x="4" y="14" width="16" height="6" rx="1.500"/>',sort:'<path d="M8 5v14M8 19l-3.500-3.500M8 19l3.500-3.500M16 19V5M16 5l-3.500 3.500M16 5l3.500 3.500"/>',filter:'<path d="M4 5h16l-6 7.500V19l-4-2v-4.500z"/>',text:'<path d="M5 6h14M5 11h14M5 16h8"/>',folder:'<path d="M3.500 7a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',up:'<path d="M7 14l5-5 5 5"/>',down:'<path d="M7 10l5 5 5-5"/>',left:'<path d="M14 7l-5 5 5 5"/>',right:'<path d="M10 7l5 5-5 5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',back:'<path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" transform="translate(0 -2)"/>'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -35,7 +36,7 @@ const hash=s=>[...s].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
 const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c;
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 
-let db=null,topics=new Map(),people=new Map(),meta={},loaded=false,openId=null,history=[],toastT,pick=null,draft=null,renameId=null;
+let db=null,topics=new Map(),people=new Map(),out=new Map(),comTo=new Set(),meta={},loaded=false,openId=null,history=[],toastT,pick=null,draft=null,renameId=null;
 let sel=new Set(),lastSel=null,order1=[],calM=new Date(),returnTo=null;
 const old=get('svod2.ui')||{};
 let ui=Object.assign({mode:old.mode==='board'?'board':'list',group:old.group||'need',sort:'smart',desc:true,slim:false,calF:'ctl',fWho:'',fPr:'',fNeed:'',fJira:'',fFeat:'',groupJ:'jira',groupF:'feat',q:'',shut:{}},get('svod3.ui')||{});
@@ -85,9 +86,37 @@ function save(id,patch){
 }
 const LABEL={next:'Шаг',ctl:'Контроль',due:'Срок',need:'Действие',who:'Ответственный',project:'Проект',pr:'Приоритет',title:'Название',gist:'Суть'};
 const shown=(k,v)=>k==='ctl'||k==='due'?(okDate(v)?dm(v):''):k==='who'?[].concat(v||[]).map(pname).join(', '):v;
+/* outbox: replies to feat and Jira. The page only prepares them; Claude carries out what is queued.
+   Stored next to meta/info as meta/out-*, so an older open tab does not drop them on save. */
+const DOES={comment:'Комментарий',due:'Сменить срок',close:'Закрыть задачу'};
+const OST={draft:['Черновик','#6340e8','pen'],queued:['В очереди','#2563d9','clock'],fail:['Не вышло','#c02a3c','x'],done:['Сделано','#1c7a48','do']};
+const outs=(st,id)=>[...out].filter(([,o])=>(!id||o.topic===id)&&st.includes(o.state)).map(([i,o])=>({...o,id:i})).sort((a,b)=>(b.at||'').localeCompare(a.at||'')||(b.n||0)-(a.n||0));
+const outOpen=()=>outs(['draft','queued','fail']).length;
+// a finished issue needs no reply
+const active=t=>(Array.isArray(t.links)?t.links:[]).filter(l=>tracker(l)&&!['Готово','Не найдена'].includes(stageOf(l.s)));
+function putOut(id,p){
+  out.set(id,{...out.get(id),...p});
+  db.doc('meta/'+id).update(p).catch(()=>warn('Действие для источника не сохранилось. Проверь соединение и повтори.'));
+}
+// returns [id, patch that takes it back]
+function propose(t,l,act,extra,state='draft'){
+  const sys=tracker(l),was=act!=='comment'||extra?.auto?outs(['draft','queued','fail'],t.id).find(o=>o.u===l.u&&o.act===act&&(act!=='comment'||o.auto)):null;
+  const id=was?.id||'out-'+crypto.randomUUID().slice(0,8),back=was?{state:was.state,due:was.due||'',text:was.text||''}:{state:'skip'};
+  putOut(id,{topic:t.id,sys,key:tkey(sys,l),u:l.u,act,text:was?.text||'',state,at:today(),n:Date.now(),res:'',...extra});
+  return[id,back];
+}
+// what an edit in the card means for the source
+function reflect(id,patch){
+  const t=topics.get(id),made=[],L=Object.keys(TR).map(k=>active(t).find(l=>tracker(l)===k)).filter(Boolean);
+  const drop=f=>outs(['draft'],id).filter(f).forEach(o=>{made.push([o.id,{state:o.state}]);putOut(o.id,{state:'skip'})});
+  if(patch.open===true)drop(o=>o.auto);
+  else if(patch.open===false){drop(o=>o.act==='due');for(const l of L)made.push(tracker(l)==='feat'?propose(t,l,'close',{text:t.result||'',auto:true}):propose(t,l,'comment',{text:t.result||'Со стороны e-commerce вопрос закрыт.',auto:true}))}
+  else if(okDate(patch.due))for(const l of L)made.push(propose(t,l,'due',{due:patch.due,auto:true}));
+  return made;
+}
 // list: [[id, patch], ...]; one undo step for all of them
 function commit(list,msg){
-  const step=[];
+  const step=[],made=[];
   for(const[id,p]of list){
     const patch={...p},t=T(id);if(!t)continue;
     if(id==='new'){Object.assign(draft,patch);continue}
@@ -101,15 +130,18 @@ function commit(list,msg){
     if(!Object.keys(patch).length)continue;
     if(notes.length){back.log=t.log||[];patch.log=[...back.log,{at:today(),text:notes.join('; ')}].slice(-40)}
     step.push([id,back]);save(id,patch);
+    if('due'in patch||'open'in patch)made.push(...reflect(id,patch));
   }
   if(draft&&list.some(x=>x[0]==='new'))drawMake();
   if(!step.length)return;
-  history.push(step);if(history.length>50)history.shift();
+  step.outs=made;history.push(step);if(history.length>50)history.shift();
+  const to=[...new Set(made.filter(([i])=>out.get(i).state==='draft').map(([i])=>TR[out.get(i).sys].n))];
+  if(msg&&to.length)msg+='. Предложение для '+to.join(' и ')+' - в «Исходящих»';
   if(msg)toast(step.length>1?msg+' ('+step.length+')':msg);
   render();if(openId)setTimeout(drawTask,0);
 }
 const change=(id,patch,msg)=>commit([[id,patch]],msg);
-function undo(){const h=history.pop();$('toast').hidden=true;if(!h)return;h.forEach(([id,b])=>save(id,b));render();if(openId)drawTask()}
+function undo(){const h=history.pop();$('toast').hidden=true;if(!h)return;h.forEach(([id,b])=>save(id,b));(h.outs||[]).forEach(([i,b])=>['draft','queued','skip'].includes(out.get(i)?.state)&&putOut(i,b));render();if(openId)drawTask()}
 function toast(m,plain){$('undo').hidden=!!plain;$('tMsg').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,7000)}
 function warn(m){$('warn').textContent=m||'';$('warn').hidden=!m}
 const finish=ids=>{commit(ids.map(i=>[i,{open:false,closedAt:today()}]),ids.length>1?'Задачи закрыты':'Задача закрыта');ids.forEach(i=>sel.delete(i));if(ids.includes(openId))closeTask();else render()};
@@ -154,6 +186,7 @@ const gkey=v=>({jira:'groupJ',feat:'groupF'})[v.k]||'group';
 function view(){
   const h=location.hash.slice(1);
   if(V[h])return{k:h,name:V[h][0],icon:V[h][1],f:V[h][2],task:true,tidy:h==='tidy'};
+  if(h==='out')return{k:h,name:'Исходящие',icon:'send'};
   if(h==='closed')return{k:h,name:'Закрыто',icon:'done'};
   if(h==='people')return{k:h,name:'Люди',icon:'people'};
   const m=/^p-(\d+)$/.exec(h),p=m&&projects()[m[1]-1];
@@ -161,7 +194,7 @@ function view(){
 }
 function drawNav(v){
   const L=live(),cur=k=>v.k===k?' aria-current="page"':'';
-  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}</a>`).join('');
+  $('rail').innerHTML=[['today','Сегодня','home'],['list','Задачи','tasks',v.task],['out','Исходящие','send'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i,on])=>`<a href="#${k}"${on||v.k===k?' aria-current="page"':''}>${ic(i)}${n}${k==='out'&&outOpen()?`<b class="cnt">${outOpen()}</b>`:''}</a>`).join('');
   $('side').innerHTML='<h2>Задачи</h2>'+Object.entries(V).map(([k,[n,i,f]])=>`<a href="#${k}"${cur(k)}>${ic(i)}<b class="ell" style="font-weight:inherit">${n}</b><span>${L.filter(f).length}</span></a>`).join('')
     +'<h2>Проекты</h2>'+projects().map((p,i)=>`<a href="#p-${i+1}"${cur('p-'+(i+1))}>${pi(p)}<b class="ell" style="font-weight:inherit" title="${esc(p)}">${esc(p)}</b><span>${L.filter(t=>t.project===p).length}</span></a>`).join('');
   $('me').innerHTML=myId()?av(myId()):'';
@@ -210,6 +243,7 @@ function render(force){
   if(kind!==last){B.innerHTML=kind==='today'?'<div class="home"><div id="tiles"></div><div id="rows"></div><div id="aside"></div></div>':'';last=kind}
   if(v.k==='people')return drawPeople(B);
   if(v.k==='closed')return drawClosed(B);
+  if(v.k==='out')return drawOut(B);
   const l=v.task?filtered(v):live();
   if(v.task&&ui.mode==='cal'){order1=l.map(t=>t.id);return drawCal(B,l)}
   v.showNeed=v.k==='today'||ui[gkey(v)]!=='need'&&!(v.project&&ui.group==='project');
@@ -275,6 +309,21 @@ function drawClosed(B){
   const l=all().filter(t=>t.open===false).sort((a,b)=>(b.closedAt||'').localeCompare(a.closedAt||''));order1=l.map(t=>t.id);
   B.innerHTML=l.map(t=>`<div class="per done" data-id="${esc(t.id)}"><span style="color:light-dark(#1c8a50,#5fd195);display:grid;place-items:center">${ic('do')}</span><button data-act="open">${numTag(t)}<b style="font-weight:500">${esc(t.title)}</b><br><span class="soft">Закрыта ${esc(fmt(t.closedAt).toLowerCase())}</span></button><textarea data-f="result" rows="1" placeholder="Чем закончилось" aria-label="Итог">${esc(t.result)}</textarea><span class="ln">${links(t)}</span><button class="btn" data-act="reopen">${ic('back')}Вернуть</button></div>`).join('')||'<div class="state"><h2>Пока пусто</h2><p>Сюда уходят закрытые задачи.</p></div>';
 }
+const outItem=(o,full)=>{
+  const t=topics.get(o.topic),ed=o.state==='draft',S=OST[o.state],what=o.act==='due'&&!ed?'Сменить срок на '+(okDate(o.due)?dm(o.due):'?'):DOES[o.act];
+  return`<div class="oi" data-out="${esc(o.id)}"><div class="oh"><a class="lk" href="${esc(/^https:/.test(o.u)?o.u:'')}" target="_blank" rel="noopener">${ic(o.sys)}${esc((o.sys==='feat'?'feat ':'')+o.key)}</a><b>${esc(what)}</b>${full?'':`<span class="pill" style="--c:${S[1]}">${ic(S[2])}${S[0]}</span>`}</div>
+  ${full&&t?`<button class="ot" data-act="open" data-id="${esc(o.topic)}">${numTag(t)}${esc(t.title)}</button>`:''}
+  ${ed?`${o.act==='due'?`<div class="od"><label>Новый срок<input type="date" data-of="due" value="${esc(o.due)}"></label><label>Причина переноса${o.sys==='feat'?'':', если нужна'}<input data-of="text" value="${esc(o.text)}" placeholder="Её увидят в ${TR[o.sys].n}"></label></div>`:`<textarea data-of="text" rows="2" aria-label="Текст" placeholder="${o.act==='close'?'Комментарий к закрытию, можно оставить пустым':'Что написать. Это увидят коллеги'}">${esc(o.text)}</textarea>`}`:o.text?`<p>${esc(o.text)}</p>`:''}
+  ${o.res?`<p class="soft">${esc(o.res)}</p>`:''}
+  ${o.state==='done'?'':`<div class="ob">${ed?`<button class="btn on" data-act="outgo">${ic('send')}В очередь</button><button class="btn" data-act="outskip">Не нужно</button>`:`<button class="btn" data-act="outedit">${ic('pen')}Исправить</button><button class="btn" data-act="outskip">Убрать</button>`}</div>`}</div>`};
+// the block inside the card
+const outCard=t=>{const L=active(t),I=[...outs(['draft','fail','queued'],t.id),...outs(['done'],t.id).slice(0,3)];
+  return L.length||I.length?`<h2>Отразить в источниках</h2>${I.map(o=>outItem(o)).join('')}${L.map(l=>`<div class="oa"><span>${ic(tracker(l))}${esc((tracker(l)==='feat'?'feat ':'')+tkey(tracker(l),l))}</span>${Object.entries({comment:'Комментарий',due:'Срок',close:'Закрыть'}).map(([a,n])=>`<button class="btn" data-act="outnew" data-u="${esc(l.u)}" data-v="${a}">${n}</button>`).join('')}</div>`).join('')}`:''};
+function drawOut(B){
+  if(B.querySelector('textarea:focus,input:focus'))return;
+  const q=outs(['queued']).length;
+  B.innerHTML=`<div class="outs">${q?`<p class="say2">${ic('send')}<span>В очереди: ${q}. Напиши Claude «разнеси»: он проверит источники и выполнит всё, что в очереди.</span></p>`:''}${Object.entries(OST).map(([k,[n]])=>{const l=outs([k]).slice(0,k==='done'?30:999);return l.length?`<h2>${k==='draft'?'Проверь и отправь в очередь':n} <span class="soft">${l.length}</span></h2>${l.map(o=>outItem(o,1)).join('')}`:''}).join('')||'<div class="state"><h2>Отправлять нечего</h2><p>Закрой задачу, у которой есть связь с feat или Jira, или смени ей срок. Здесь появится ответное действие.</p></div>'}</div>`;
+}
 function drawPeople(B){
   if(B.querySelector('input:focus'))return;
   const n={};live().forEach(t=>who(t).forEach(i=>n[i]=(n[i]||0)+1));
@@ -301,7 +350,7 @@ function drawTask(force){
   const t=topics.get(openId),E=$('tbox');
   if(!t){if(openId){openId=null;cover('task',false)}return}
   if(!$('task').hidden&&!force&&(down||E.contains(document.activeElement)&&/TEXTAREA|INPUT/.test(document.activeElement.tagName))){E.stale=true;return}
-  E.stale=false;const same=E.dataset.id===openId,y=same?$('tmain')?.scrollTop||0:0,fid=same&&E.contains(document.activeElement)?document.activeElement.dataset.pick:null;E.dataset.id=openId;
+  E.stale=false;const same=E.dataset.id===openId,com=same&&$('d-com')?.value,y=same?$('tmain')?.scrollTop||0:0,fid=same&&E.contains(document.activeElement)?document.activeElement.dataset.pick:null;E.dataset.id=openId;
   const i=order1.indexOf(openId),off=t.open===false;
   const facts=[['Что сейчас',t.now],['Изменилось',t.chg],['Статус в источнике',t.status],['Исполнитель',t.asg],['Последнее движение',fmt(t.last)],['Источник',t.src]].filter(x=>x[1]);
   const F=(i,n,k)=>`<div><span>${ic(i)}${n}</span>${k}</div>`;
@@ -309,14 +358,16 @@ function drawTask(force){
   <div id="tmain"><textarea class="ttl" id="d-title" data-f="title" rows="1" aria-label="Название">${esc(t.title)}</textarea>
   <div class="fld">${F('do','Действие',P.need(t))}${F('user','Кто',P.who(t,1))}${F('eye','Контроль',P.ctl(t))}${F('cal','Срок',P.due(t))}${F('flag','Приоритет',P.pr(t))}${F('folder','Проект',P.project(t))}</div>
   ${area('next','Следующий шаг',t,'Что сделать дальше','next')}${area('gist','Суть',t,'О чём задача, одной строкой')}${area('note','Заметка',t,'Для себя')}${off?area('result','Итог',t,'Чем закончилось'):''}
+  ${outCard(t)}
   ${facts.length?`<h2>Что известно</h2><dl class="facts">${facts.map(([k,x])=>`<dt>${k}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`:''}
   <h2>Письма и ссылки</h2>${(t.mails||[]).map((m,i)=>`<div class="mail"><i>${ic('mail')}</i><span>${esc(m.s)}<br><span class="soft">${esc(m.w)}, ${esc(fmt(m.d).toLowerCase())}</span></span><button class="btn" data-act="mail" data-v="${i}">Найти в Outlook</button></div>`).join('')}
   <div class="ln" style="margin:10px 0">${links(t)}</div><input id="d-link" placeholder="Вставь ссылку на письмо, задачу или файл и нажми Enter" aria-label="Добавить ссылку"></div>
-  <aside id="act"><h2>История и комментарии</h2><div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer><input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer></aside>`;
+  <aside id="act"><h2>История и комментарии</h2><div id="log">${(t.log||[]).map(l=>l.say?`<div class="lg say"><time>${esc(fmt(l.at))}</time>${esc(l.text)}</div>`:`<div class="lg"><span>${esc(l.text)}</span><time>${esc(fmt(l.at).toLowerCase())}</time></div>`).join('')||'<p class="soft">Правок пока нет.</p>'}</div><footer>${active(t).length?`<div class="to"><span class="soft">Отправить и в:</span>${active(t).map(l=>`<button class="btn" data-act="comto" data-v="${esc(l.u)}" aria-pressed="${comTo.has(l.u)}">${ic(tracker(l))}${esc(tkey(tracker(l),l))}</button>`).join('')}</div>`:''}<input id="d-com" placeholder="Комментарий, Enter сохранит" aria-label="Комментарий"></footer></aside>`;
+  if(com)$('d-com').value=com;
   $('tmain').scrollTop=y;$('log').scrollTop=1e6;
   if(fid)E.querySelector(`[data-pick=${fid}]`)?.focus();
 }
-function openTask(id){document.activeElement?.closest?.('#tbox')&&document.activeElement.blur();openId=id;cover('pal',false);cover('task',true);drawTask(true);if(!$('tbox').contains(document.activeElement)){$('tbox').tabIndex=-1;$('tbox').focus({preventScroll:true})}}
+function openTask(id){document.activeElement?.closest?.('#tbox')&&document.activeElement.blur();if(openId!==id)comTo.clear();openId=id;cover('pal',false);cover('task',true);drawTask(true);if(!$('tbox').contains(document.activeElement)){$('tbox').tabIndex=-1;$('tbox').focus({preventScroll:true})}}
 function closeTask(){if($('tbox').contains(document.activeElement))document.activeElement.blur();openId=null;cover('task',false);render()}
 function openMake(set){
   if(!loaded)return warn('Данные ещё не загрузились, подожди немного.');
@@ -337,7 +388,7 @@ const closeMake=()=>{draft=null;$('mbox').innerHTML='';cover('make',false)};
 let pi2=0;
 function drawPal(){
   const q=words($('pq2').value),hit=s=>q.every(w=>s.toLowerCase().includes(w)),isNum=t=>q.length===1&&q[0].replace(/^p-/,'').trim()===String(t.num);
-  const cmd=[['Новая задача','plus','make','N'],...[['today','Сегодня','home'],...Object.entries(V).map(([k,x])=>[k,x[0],x[1]]),['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i])=>['Открыть: '+n,i,'nav','',k])].filter(c=>hit(c[0]));
+  const cmd=[['Новая задача','plus','make','N'],...[['today','Сегодня','home'],...Object.entries(V).map(([k,x])=>[k,x[0],x[1]]),['out','Исходящие','send'],['people','Люди','people'],['closed','Закрыто','done']].map(([k,n,i])=>['Открыть: '+n,i,'nav','',k])].filter(c=>hit(c[0]));
   const L=(q.length?all().filter(t=>(h=>q.every(w=>h.includes(w)))(hay(t))).sort((a,b)=>isNum(b)-isNum(a)||(b.open!==false)-(a.open!==false)||hit(b.title)-hit(a.title)||smart(a,b)):pickToday()).slice(0,q.length?12:5);
   const S=[[q.length?'Задачи':'На сегодня',L.map(t=>`<button class="it" data-act="open" data-id="${esc(t.id)}"><i class="sq" style="--c:${pcolor(t.project)}"></i><span class="ell">${numTag(t)}${esc(t.title)}</span><em>${t.open===false?'Закрыта':esc(t.need)}</em></button>`)],
    ['Проекты',q.length?projects().map((p,i)=>[p,i]).filter(x=>hit(x[0])).map(([p,i])=>`<button class="it" data-act="nav" data-v="p-${i+1}">${pi(p)}${esc(p)}</button>`):[]],
@@ -416,9 +467,17 @@ function more(id,anchor){
 }
 
 /* actions */
+const outDraw=()=>{document.activeElement?.closest?.('.oi')&&document.activeElement.blur();render(true);if(openId)drawTask(true)};
 const ACT={
   open:id=>openTask(id),go:(_,b)=>b.dataset.v&&openTask(b.dataset.v),hide:closeTask,
   copynum:id=>{const n=num(topics.get(id));(navigator.clipboard?.writeText(n)||Promise.reject()).then(()=>toast('Скопировано: '+n,1),()=>toast('Номер задачи: '+n,1))},
+  outnew:(_,b)=>{const t=topics.get(openId),l=t.links.find(l=>l.u===b.dataset.u),[i]=propose(t,l,b.dataset.v,b.dataset.v==='due'?{due:t.due||''}:{});render();drawTask(true);$('tbox').querySelector(`[data-out="${i}"] [data-of]`)?.focus()},
+  outgo:(_,b)=>{const E=b.closest('.oi'),id=E.dataset.out,o={...out.get(id)};E.querySelectorAll('[data-of]').forEach(f=>o[f.dataset.of]=f.value.trim());
+    const no=o.act==='comment'&&!o.text?'Напиши текст комментария':o.act==='due'&&!okDate(o.due)?'Выбери новый срок':o.act==='due'&&o.sys==='feat'&&!o.text?'Для feat нужна причина переноса':'';
+    if(no){toast(no,1);return[...E.querySelectorAll('[data-of]')].find(f=>!f.value.trim())?.focus()}
+    putOut(id,{text:o.text,due:o.due||'',state:'queued',res:''});outDraw();toast('В очереди. Напиши Claude «разнеси»',1)},
+  outedit:(_,b)=>{putOut(b.closest('.oi').dataset.out,{state:'draft'});outDraw()},outskip:(_,b)=>{putOut(b.closest('.oi').dataset.out,{state:'skip'});outDraw()},
+  comto:(_,b)=>{const u=b.dataset.v;comTo.has(u)?comTo.delete(u):comTo.add(u);b.setAttribute('aria-pressed',comTo.has(u));$('d-com').focus()},
   done:id=>finish([id]),reopen:id=>change(id,{open:true,closedAt:''},'Задача снова в работе'),keep:id=>change(id,{tidy:''},'Задача остаётся в своде'),
   tomorrow:id=>change(id,{ctl:nextWork()},'Контроль: '+fmt(nextWork()).toLowerCase()),week:id=>change(id,{ctl:shift(7)},'Контроль: '+fmt(shift(7))),
   rename:id=>{renameId=id;render(true);const i=$('ren');if(i){i.focus();i.select()}},
@@ -459,6 +518,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>{const r=e.target.closest('.row,.card,.ev[data-id]');if(!r)return;e.preventDefault();down=false;more(r.dataset.id,{left:e.clientX,top:e.clientY,bottom:e.clientY})});
 document.addEventListener('dblclick',e=>{const n=e.target.closest('.row .name');if(n&&!openId)ACT.rename(n.closest('[data-id]').dataset.id)});
 document.addEventListener('change',e=>{
+  const of=e.target.dataset?.of,oi=of&&e.target.closest('.oi')?.dataset.out;if(oi){if(out.get(oi)?.state==='draft')putOut(oi,{[of]:e.target.value.trim()});return}
   const f=e.target.dataset?.f;if(!f)return;
   if(e.target.id==='ren')renameId=null;
   const id=e.target.closest('[data-id]')?.dataset.id,v=e.target.value.trim();
@@ -481,7 +541,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&x.dataset?.add&&v){x.value='';create({...JSON.parse(x.dataset.add),title:v})}
   else if(e.key==='Enter'&&x.id==='ren'){x.blur()}
   else if(e.key==='Escape'&&x.id==='ren'){x.value=topics.get(renameId).title;x.blur()}
-  else if(e.key==='Enter'&&x.id==='d-com'&&v){const t=topics.get(openId);x.value='';x.blur();change(openId,{log:[...(t.log||[]),{at:today(),text:v,say:true}]},'Комментарий добавлен');setTimeout(()=>$('d-com')?.focus(),60)}
+  else if(e.key==='Enter'&&x.id==='d-com'&&v){const t=topics.get(openId);x.value='';x.blur();change(openId,{log:[...(t.log||[]),{at:today(),text:v,say:true}]},comTo.size?'Комментарий добавлен и стоит в «Исходящих»':'Комментарий добавлен');
+    const sent=active(t).filter(l=>comTo.has(l.u)).map(l=>propose(t,l,'comment',{text:v},'queued'));if(sent.length)history.at(-1).outs.push(...sent);comTo.clear();render();setTimeout(()=>$('d-com')?.focus(),60)}
   else if(e.key==='Enter'&&x.id==='d-link'&&v){
     if(!/^https:\/\//.test(v))return toast('Ссылка должна начинаться с https://',1);
     const j=/browse\/([\w-]+)/.exec(v)?.[1],f=/tasks\/(\d+)/.exec(v)?.[1],t=j||(f?'feat #'+f:/\/owa\//.test(v)?'Письмо в Outlook':'Ссылка');
@@ -522,6 +583,7 @@ async function start(kept){
   const fail=()=>{clearTimeout(slow);warn('Связь с базой потеряна. Обнови страницу, прежде чем продолжать.')};
   const redraw=()=>{render();if(openId)drawTask()};
   db.doc('meta/info').onSnapshot(s=>{meta=s.exists?s.data():{};OWA=/^https:/.test(meta.owa)?meta.owa:'';redraw()},()=>{});
+  db.collection('meta').limit(1000).onSnapshot(s=>{out=new Map(s.docs.filter(d=>d.id.startsWith('out-')).map(d=>[d.id,d.data()]));redraw()},()=>{});
   db.collection('people').limit(1000).onSnapshot(s=>{if(s.metadata.fromCache&&!s.docs.length)return;people=new Map(s.docs.map(d=>[d.id,d.data()]));redraw()},()=>{});
   db.collection('topics').limit(1000).onSnapshot(s=>{
     if(!s.metadata.fromCache){clearTimeout(slow);if(!$('warn').textContent.startsWith('Последняя'))warn('')}
