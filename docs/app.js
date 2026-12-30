@@ -245,13 +245,13 @@ function propose(t,l,act,extra,state='draft'){
   putOut(id,{topic:t.id,sys,key:tkey(sys,l),u:l.u,act,text:was?.text||'',state,at:today(),n:Date.now(),res:'',...extra});
   return[id,back];
 }
-// what an edit in the card means for the source
+// what an edit in the card means for the source; in Jira we may only comment, dates and statuses belong to the assignees
 function reflect(id,patch){
   const t=topics.get(id),made=[],L=Object.keys(TR).map(k=>active(t).find(l=>tracker(l)===k)).filter(Boolean);
   const drop=f=>outs(['draft'],id).filter(f).forEach(o=>{made.push([o.id,{state:o.state}]);putOut(o.id,{state:'skip'})});
   if(patch.open===true)drop(o=>o.auto);
   else if(patch.open===false){drop(o=>o.act==='due');for(const l of L)made.push(tracker(l)==='feat'?propose(t,l,'close',{text:t.result||'',auto:true}):propose(t,l,'comment',{text:t.result||'Со стороны e-commerce вопрос закрыт.',auto:true}))}
-  else if(okDate(patch.due))for(const l of L)made.push(propose(t,l,'due',{due:patch.due,auto:true}));
+  else if(okDate(patch.due))for(const l of L)made.push(tracker(l)==='feat'?propose(t,l,'due',{due:patch.due,auto:true}):propose(t,l,'comment',{text:'Предлагаем новый срок: '+(+patch.due.slice(8))+' '+MONG[patch.due.slice(5,7)-1]+'. Подтвердите, пожалуйста.',auto:true}));
   return made;
 }
 // list: [[id, patch], ...]; one undo step for all of them
@@ -453,12 +453,12 @@ const outItem=(o,full)=>{
   const t=topics.get(o.topic),ed=o.state==='draft',S=OST[o.state],what=o.act==='due'&&!ed?'Сменить срок на '+(okDate(o.due)?dm(o.due):'?'):DOES[o.act];
   return`<div class="oi" data-out="${esc(o.id)}"><div class="oh"><a class="lk" href="${esc(/^https:/.test(o.u)?o.u:'')}" target="_blank" rel="noopener">${ic(o.sys)}${esc((o.sys==='feat'?'feat ':'')+o.key)}</a><b>${esc(what)}</b>${full?'':`<span class="pill" style="--c:${S[1]}">${ic(S[2])}${S[0]}</span>`}</div>
   ${full&&t?`<button class="ot" data-act="open" data-id="${esc(o.topic)}">${numTag(t)}${esc(t.title)}</button>`:''}
-  ${ed?`${o.act==='due'?`<div class="od"><label>Новый срок<input type="date" data-of="due" value="${esc(o.due)}"></label><label>Причина переноса${o.sys==='feat'?'':', если нужна'}<input data-of="text" value="${esc(o.text)}" placeholder="Её увидят в ${TR[o.sys].n}"></label></div>`:`<textarea data-of="text" rows="2" aria-label="Текст" placeholder="${o.act==='close'?'Комментарий к закрытию, можно оставить пустым':'Что написать. Это увидят коллеги'}">${esc(o.text)}</textarea>`}`:o.text?`<p>${esc(o.text)}</p>`:''}
+  ${ed?`${o.act==='due'?`<div class="od"><label>Новый срок<input type="date" data-of="due" value="${esc(o.due)}"></label><label>Причина переноса<input data-of="text" value="${esc(o.text)}" placeholder="Её увидят в ${TR[o.sys].n}"></label></div>`:`<textarea data-of="text" rows="2" aria-label="Текст" placeholder="${o.act==='close'?'Комментарий к закрытию, можно оставить пустым':'Что написать. Это увидят коллеги'}">${esc(o.text)}</textarea>`}`:o.text?`<p>${esc(o.text)}</p>`:''}
   ${o.res?`<p class="soft">${esc(o.res)}</p>`:''}
   ${o.state==='done'?'':`<div class="ob">${ed?`<button class="btn on" data-act="outgo">${ic('send')}В очередь</button><button class="btn" data-act="outskip">Не нужно</button>`:`<button class="btn" data-act="outedit">${ic('pen')}Исправить</button><button class="btn" data-act="outskip">Убрать</button>`}</div>`}</div>`};
 // the block inside the card
 const outCard=t=>{const L=active(t),I=[...outs(['draft','fail','queued'],t.id),...outs(['done'],t.id).slice(0,3)];
-  return L.length||I.length?`<h2>Отразить в источниках</h2>${I.map(o=>outItem(o)).join('')}${L.map(l=>`<div class="oa"><span>${ic(tracker(l))}${esc((tracker(l)==='feat'?'feat ':'')+tkey(tracker(l),l))}</span>${Object.entries({comment:'Комментарий',due:'Срок',close:'Закрыть'}).map(([a,n])=>`<button class="btn" data-act="outnew" data-u="${esc(l.u)}" data-v="${a}">${n}</button>`).join('')}</div>`).join('')}`:''};
+  return L.length||I.length?`<h2>Отразить в источниках</h2>${I.map(o=>outItem(o)).join('')}${L.map(l=>`<div class="oa"><span>${ic(tracker(l))}${esc((tracker(l)==='feat'?'feat ':'')+tkey(tracker(l),l))}</span>${Object.entries(tracker(l)==='feat'?{comment:'Комментарий',due:'Срок',close:'Закрыть'}:{comment:'Комментарий'}).map(([a,n])=>`<button class="btn" data-act="outnew" data-u="${esc(l.u)}" data-v="${a}">${n}</button>`).join('')}</div>`).join('')}`:''};
 function drawOut(B){
   if(B.querySelector('textarea:focus,input:focus'))return;
   const q=outs(['queued']).length;
